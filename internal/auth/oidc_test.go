@@ -11,6 +11,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"github.com/gomodule/redigo/redis"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -209,6 +211,16 @@ func requireRedisUrl(t *testing.T) string {
 	return testRedisUrl
 }
 
+func redisKeyCount(t *testing.T, redisUrl string) int {
+	t.Helper()
+	conn, err := redis.DialURL(redisUrl)
+	require.NoError(t, err)
+	defer conn.Close()
+	count, err := redis.Int(conn.Do("DBSIZE"))
+	require.NoError(t, err)
+	return count
+}
+
 func newOidcTestConfig(p *fakeProvider, redisUrl string) *config.ServerConfiguration {
 	return &config.ServerConfiguration{
 		Oauth2Issuer:       p.issuer,
@@ -329,6 +341,88 @@ func Test_Oidc_RedirectsToLoginAndRemembersTarget(t *testing.T) {
 	back := followRedirects(client, server.URL+"/config")
 	assert.Equal(t, http.StatusOK, back.StatusCode)
 	assert.Equal(t, "config-page", readBody(t, back))
+}
+
+// Issue #9: unauthenticated hits on /auth/login used to create a server-side
+// session for every visitor; the login state now lives in a pending cookie.
+func Test_Oidc_LoginDoesNotCreateSessions(t *testing.T) {
+	redisUrl := requireRedisUrl(t)
+	provider := newFakeProvider(t)
+	cfg := newOidcTestConfig(provider, redisUrl)
+	r := newOidcTestEngine(t, cfg)
+	server := httptest.NewServer(r)
+	defer server.Close()
+
+	client := newBrowserClient(t)
+	resp, err := browserGet(client, server.URL+"/auth/login")
+	require.NoError(t, err)
+	resp.Body.Close()
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+
+	var sawPending, sawSessionCookie bool
+	for _, setCookie := range resp.Header.Values("Set-Cookie") {
+		sawPending = sawPending || strings.HasPrefix(setCookie, pendingCookieName+"=")
+		sawSessionCookie = sawSessionCookie || strings.HasPrefix(setCookie, cfg.SessionCookieName+"=")
+	}
+	assert.True(t, sawPending, "login is expected to set the pending cookie")
+	assert.False(t, sawSessionCookie, "login must not start a server-side session")
+
+	// A scanner burst (even with a hostile redirect param) must not grow the session store.
+	before := redisKeyCount(t, redisUrl)
+	for i := 0; i < 25; i++ {
+		burst, err := browserGet(newBrowserClient(t), server.URL+"/auth/login?redirect=%2F.env")
+		require.NoError(t, err)
+		burst.Body.Close()
+	}
+	assert.Equal(t, before, redisKeyCount(t, redisUrl), "unauthenticated login hits must not create sessions")
+}
+
+func Test_Oidc_CallbackWithoutPendingLogin(t *testing.T) {
+	redisUrl := requireRedisUrl(t)
+	provider := newFakeProvider(t)
+	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	server := httptest.NewServer(r)
+	defer server.Close()
+
+	resp, err := browserGet(newBrowserClient(t), server.URL+"/auth/callback?code=valid-code&state=whatever")
+	require.NoError(t, err)
+	resp.Body.Close()
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+func Test_Oidc_RejectsTamperedPendingCookie(t *testing.T) {
+	redisUrl := requireRedisUrl(t)
+	provider := newFakeProvider(t)
+	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	server := httptest.NewServer(r)
+	defer server.Close()
+
+	client := newBrowserClient(t)
+	login, err := browserGet(client, server.URL+"/auth/login")
+	require.NoError(t, err)
+	login.Body.Close()
+
+	base, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	var tampered string
+	for _, cookie := range client.Jar.Cookies(base) {
+		if cookie.Name == pendingCookieName {
+			first := "A"
+			if strings.HasPrefix(cookie.Value, first) {
+				first = "B"
+			}
+			tampered = first + cookie.Value[1:]
+		}
+	}
+	require.NotEmpty(t, tampered, "the login flow should have set a pending cookie")
+
+	req, err := http.NewRequest("GET", server.URL+"/auth/callback?code=valid-code&state=x", nil)
+	require.NoError(t, err)
+	req.AddCookie(&http.Cookie{Name: pendingCookieName, Value: tampered})
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
 
 func Test_Oidc_ApiGets401(t *testing.T) {

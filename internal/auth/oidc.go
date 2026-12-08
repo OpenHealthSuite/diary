@@ -12,6 +12,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/securecookie"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/oauth2"
@@ -22,17 +23,14 @@ const (
 	callbackPath = "/auth/callback"
 	logoutPath   = "/auth/logout"
 
-	sessionKeyState    = "oidc_state"
-	sessionKeyNonce    = "oidc_nonce"
-	sessionKeyVerifier = "oidc_code_verifier"
-	sessionKeyRedirect = "oidc_redirect"
-	sessionKeyUserId   = "user_id"
+	sessionKeyUserId = "user_id"
 )
 
 type oidcAuthenticator struct {
 	verifier          *oidc.IDTokenVerifier
 	oauth2Config      *oauth2.Config
 	sessionMiddleware gin.HandlerFunc
+	pendingCookies    *securecookie.SecureCookie
 	redirectURL       string
 	cookieSecure      bool
 	maxAge            int
@@ -51,6 +49,11 @@ func NewOidcAuthenticator(cfg *config.ServerConfiguration) (Authenticator, error
 	}
 
 	sessionMiddleware, err := newSessionMiddleware(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	pendingCookies, err := newPendingCookieStore(cfg.SessionSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +77,7 @@ func NewOidcAuthenticator(cfg *config.ServerConfiguration) (Authenticator, error
 			Scopes:       []string{oidc.ScopeOpenID},
 		},
 		sessionMiddleware: sessionMiddleware,
+		pendingCookies:    pendingCookies,
 		redirectURL:       cfg.Oauth2RedirectUrl,
 		cookieSecure:      cfg.SessionSecure,
 		maxAge:            cfg.SessionMaxAge,
@@ -165,13 +169,14 @@ func (a *oidcAuthenticator) handleLogin(ctx *gin.Context) {
 		return
 	}
 
-	sess := sessions.Default(ctx)
-	sess.Set(sessionKeyState, state)
-	sess.Set(sessionKeyNonce, nonce)
-	sess.Set(sessionKeyVerifier, verifier)
-	sess.Set(sessionKeyRedirect, postLoginTarget(ctx))
-	sess.Options(a.cookieOptions())
-	if err := sess.Save(); err != nil {
+	// The login state lives in the pending cookie, not in a session: an
+	// unauthenticated visitor must not be able to create server-side state.
+	if err := a.setPendingLogin(ctx, pendingLogin{
+		State:    state,
+		Nonce:    nonce,
+		Verifier: verifier,
+		Redirect: postLoginTarget(ctx),
+	}); err != nil {
 		abortAuth(ctx, err)
 		return
 	}
@@ -187,17 +192,12 @@ func (a *oidcAuthenticator) handleLogin(ctx *gin.Context) {
 }
 
 func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
-	sess := sessions.Default(ctx)
-
-	expectedState, _ := sess.Get(sessionKeyState).(string)
-	expectedNonce, _ := sess.Get(sessionKeyNonce).(string)
-	verifier, _ := sess.Get(sessionKeyVerifier).(string)
-	redirect, _ := sess.Get(sessionKeyRedirect).(string)
-
-	sess.Delete(sessionKeyState)
-	sess.Delete(sessionKeyNonce)
-	sess.Delete(sessionKeyVerifier)
-	sess.Delete(sessionKeyRedirect)
+	pending, valid := a.readPendingLogin(ctx)
+	if !valid {
+		abortAuth(ctx, errors.New("no pending login, please start the login flow again"))
+		return
+	}
+	a.clearPendingLogin(ctx)
 
 	if err := ctx.Request.ParseForm(); err != nil {
 		abortAuth(ctx, err)
@@ -207,7 +207,7 @@ func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
 		abortAuth(ctx, fmt.Errorf("identity provider returned an error: %s", providerErr))
 		return
 	}
-	if expectedState == "" || ctx.Request.Form.Get("state") != expectedState {
+	if pending.State == "" || ctx.Request.Form.Get("state") != pending.State {
 		abortAuth(ctx, errors.New("oauth2 state mismatch, possible cross-site request forgery"))
 		return
 	}
@@ -225,7 +225,7 @@ func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
 	oauth2Config := *a.oauth2Config
 	oauth2Config.RedirectURL = redirectUrl
 
-	token, err := oauth2Config.Exchange(ctx.Request.Context(), code, oauth2.VerifierOption(verifier))
+	token, err := oauth2Config.Exchange(ctx.Request.Context(), code, oauth2.VerifierOption(pending.Verifier))
 	if err != nil {
 		abortAuth(ctx, fmt.Errorf("could not exchange the authorization code: %w", err))
 		return
@@ -242,7 +242,7 @@ func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
 		abortAuth(ctx, fmt.Errorf("could not verify the id_token: %w", err))
 		return
 	}
-	if idToken.Nonce != expectedNonce {
+	if idToken.Nonce != pending.Nonce {
 		abortAuth(ctx, errors.New("id_token nonce mismatch"))
 		return
 	}
@@ -252,6 +252,9 @@ func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
 		return
 	}
 
+	// First (and only) server-side session this flow creates: the user is
+	// authenticated at this point.
+	sess := sessions.Default(ctx)
 	sess.Set(sessionKeyUserId, idToken.Subject)
 	sess.Options(a.cookieOptions())
 	if err := sess.Save(); err != nil {
@@ -259,6 +262,7 @@ func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
 		return
 	}
 
+	redirect := pending.Redirect
 	if !isSafeRedirect(redirect) {
 		redirect = "/logs"
 	}
