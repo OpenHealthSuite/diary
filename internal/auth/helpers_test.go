@@ -18,14 +18,27 @@ func newTestConfig() *config.ServerConfiguration {
 
 func Test_IsSafeRedirect(t *testing.T) {
 	cases := map[string]bool{
-		"/logs":            true,
-		"/config?tab=1":    true,
-		"/":                true,
+		// known app routes and their sub-paths / query strings
+		"/logs":                 true,
+		"/logs?date=2026-01-01": true,
+		"/logs/new":             true,
+		"/logs/123":             true,
+		"/config?tab=1":         true,
+		"/config/purge":         true,
+		"/reports":              true,
+		"/":                     true,
+		// malformed or non-app targets must be rejected
 		"":                 false,
 		"logs":             false,
 		"//evil.com":       false,
 		"https://evil.com": false,
 		"/logs\r\nX: y":    false,
+		// issue #9: arbitrary same-origin paths are not redirect targets
+		"/.env":       false,
+		"/qa/db/.env": false,
+		"/auth/login": false,
+		"/static/x":   false,
+		"/api/logs":   false,
 	}
 	for target, expected := range cases {
 		assert.Equal(t, expected, isSafeRedirect(target), "target %q", target)
