@@ -35,9 +35,30 @@ func loginRedirect(ctx *gin.Context) {
 	ctx.Redirect(http.StatusSeeOther, "/auth/login")
 }
 
+// Only app page routes may be used as post-login redirect targets, so that a
+// crafted ?redirect= cannot send a user to arbitrary paths (issue #9).
+var redirectTargets = []string{
+	"/",
+	"/logs",
+	"/config",
+	"/reports",
+}
+
 func isSafeRedirect(target string) bool {
 	if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") {
 		return false
 	}
-	return !strings.ContainsAny(target, "\r\n")
+	if strings.ContainsAny(target, "\r\n") {
+		return false
+	}
+	path := target
+	if i := strings.IndexAny(path, "?#"); i >= 0 {
+		path = path[:i]
+	}
+	for _, allowed := range redirectTargets {
+		if path == allowed || strings.HasPrefix(path, allowed+"/") {
+			return true
+		}
+	}
+	return false
 }
