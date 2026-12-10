@@ -6,28 +6,27 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/openhealthsuite/diary/internal/auth"
 	"github.com/openhealthsuite/diary/internal/storage/types"
 )
 
-func (sts *PagesState) handleLogs(c *gin.Context) {
-	date := parseDateParam(c, "date", time.Now())
-	user_id, err := auth.GetUserId(c)
+func (sts *PagesState) handleLogs(w http.ResponseWriter, r *http.Request) {
+	date := parseDateParam(r, "date", time.Now())
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	logs, err := sts.FoodLogs.GetLogsForDate(c, *user_id, date)
+	logs, err := sts.FoodLogs.GetLogsForDate(r.Context(), *user_id, date)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metrics, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	topMetric := sts.Metrics.GetTopMetric(*metrics)
@@ -42,13 +41,13 @@ func (sts *PagesState) handleLogs(c *gin.Context) {
 	}
 
 	var tutorialStep *int
-	if stepStr := c.Query("tutorialStep"); stepStr != "" {
+	if stepStr := r.URL.Query().Get("tutorialStep"); stepStr != "" {
 		step := 0
 		fmt.Sscanf(stepStr, "%d", &step)
 		tutorialStep = &step
 	}
 
-	data := gin.H{
+	data := map[string]any{
 		"CurrentPath":    "/logs",
 		"CurrentDay":     date.Format("2006-01-02"),
 		"PrevDay":        date.AddDate(0, 0, -1).Format("2006-01-02"),
@@ -60,31 +59,31 @@ func (sts *PagesState) handleLogs(c *gin.Context) {
 		"TutorialStep":   tutorialStep,
 	}
 
-	c.HTML(http.StatusOK, "pages/home", data)
+	sts.renderHTML(w, "pages/home", data)
 }
 
-func (sts *PagesState) handleNewLogForm(c *gin.Context) {
-	date := parseDateTimeParam(c, "ts", time.Now())
-	user_id, err := auth.GetUserId(c)
+func (sts *PagesState) handleNewLogForm(w http.ResponseWriter, r *http.Request) {
+	date := parseDateTimeParam(r, "ts", time.Now())
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	logs, err := sts.FoodLogs.GetLogsForDate(c, *user_id, date)
+	logs, err := sts.FoodLogs.GetLogsForDate(r.Context(), *user_id, date)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metrics, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	date = time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), 0, 0, time.UTC)
 
 	topMetric := sts.Metrics.GetTopMetric(*metrics)
-	data := gin.H{
+	data := map[string]any{
 		"CurrentPath":    "/logs",
 		"CurrentDay":     date.Format("2006-01-02"),
 		"PrevDay":        date.AddDate(0, 0, -1).Format("2006-01-02"),
@@ -93,60 +92,60 @@ func (sts *PagesState) handleNewLogForm(c *gin.Context) {
 		"Metrics":        *metrics,
 		"TopMetric":      topMetric,
 		"TopMetricTotal": totalTopMetrics(topMetric, logs),
-		"LogFormModal": gin.H{
+		"LogFormModal": map[string]any{
 			"IsEdit":     false,
 			"Log":        nil,
 			"LogDate":    date.Format("2006-01-02"),
 			"LogTime":    date.Format("15:04"),
 			"Metrics":    metrics,
 			"Duration":   1,
-			"CurrentDay": c.Query("date"),
+			"CurrentDay": r.URL.Query().Get("date"),
 		},
 	}
 
-	c.HTML(http.StatusOK, "pages/home", data)
+	sts.renderHTML(w, "pages/home", data)
 }
 
-func (sts *PagesState) handleEditLogForm(c *gin.Context) {
-	logId := c.Param("id")
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *PagesState) handleEditLogForm(w http.ResponseWriter, r *http.Request) {
+	logId := r.PathValue("id")
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	userId := *userIdPtr
 
 	logUuid, err := uuid.Parse(logId)
 	if err != nil {
-		c.String(http.StatusBadRequest, "Invalid log ID")
+		writeText(w, http.StatusBadRequest, "Invalid log ID")
 		return
 	}
 
-	entry, err := sts.Storage.GetFoodLogEntry(c, types.GetFoodLogEntryParams{
+	entry, err := sts.Storage.GetFoodLogEntry(r.Context(), types.GetFoodLogEntryParams{
 		UserID: userId,
 		ID:     logUuid,
 	})
 	if err != nil {
-		c.String(http.StatusNotFound, "Log not found")
+		writeText(w, http.StatusNotFound, "Log not found")
 		return
 	}
 
 	date := entry.TimeStart
 
-	user_id, err := auth.GetUserId(c)
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	logs, err := sts.FoodLogs.GetLogsForDate(c, *user_id, date)
+	logs, err := sts.FoodLogs.GetLogsForDate(r.Context(), *user_id, date)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metrics, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	topMetric := sts.Metrics.GetTopMetric(*metrics)
@@ -156,7 +155,7 @@ func (sts *PagesState) handleEditLogForm(c *gin.Context) {
 		duration = 1
 	}
 
-	data := gin.H{
+	data := map[string]any{
 		"CurrentPath":    "/logs",
 		"CurrentDay":     date.Format("2006-01-02"),
 		"PrevDay":        date.AddDate(0, 0, -1).Format("2006-01-02"),
@@ -165,7 +164,7 @@ func (sts *PagesState) handleEditLogForm(c *gin.Context) {
 		"Metrics":        *metrics,
 		"TopMetric":      topMetric,
 		"TopMetricTotal": totalTopMetrics(topMetric, logs),
-		"LogFormModal": gin.H{
+		"LogFormModal": map[string]any{
 			"IsEdit":     true,
 			"LogID":      entry.ID.String(),
 			"LogName":    entry.Name,
@@ -178,47 +177,48 @@ func (sts *PagesState) handleEditLogForm(c *gin.Context) {
 		},
 	}
 
-	c.HTML(http.StatusOK, "pages/home", data)
+	sts.renderHTML(w, "pages/home", data)
 }
 
-func (sts *PagesState) handleConfig(c *gin.Context) {
-	user_id, err := auth.GetUserId(c)
+func (sts *PagesState) handleConfig(w http.ResponseWriter, r *http.Request) {
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metrics, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	tutorialMode := c.Query("tutorial") == "1"
+	tutorialMode := r.URL.Query().Get("tutorial") == "1"
 
-	data := gin.H{
+	data := map[string]any{
 		"CurrentPath":    "/config",
 		"Metrics":        *metrics,
 		"LogoutEndpoint": sts.Config.SignoutEndpoint,
 		"TutorialMode":   tutorialMode,
 	}
 
-	c.HTML(http.StatusOK, "pages/config", data)
+	sts.renderHTML(w, "pages/config", data)
 }
 
-func (sts *PagesState) handleCreateLog(c *gin.Context) {
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *PagesState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	userId := *userIdPtr
 
-	name := c.PostForm("name")
-	dateStr := c.PostForm("date")
-	timeStr := c.PostForm("time")
-	durationStr := c.PostForm("duration")
+	_ = r.ParseForm()
+	name := r.PostForm.Get("name")
+	dateStr := r.PostForm.Get("date")
+	timeStr := r.PostForm.Get("time")
+	durationStr := r.PostForm.Get("duration")
 
 	if name == "" {
-		c.String(http.StatusBadRequest, "Name is required")
+		writeText(w, http.StatusBadRequest, "Name is required")
 		return
 	}
 
@@ -230,19 +230,19 @@ func (sts *PagesState) handleCreateLog(c *gin.Context) {
 	endTime := startTime.Add(time.Duration(duration) * time.Minute)
 
 	// Parse metrics from form
-	user_id, err := auth.GetUserId(c)
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metricsConfig, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metricsConfig, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	metrics := make(map[string]float64)
 	for key := range *metricsConfig {
-		if val := c.PostForm("metric_" + key); val != "" {
+		if val := r.PostForm.Get("metric_" + key); val != "" {
 			var f float64
 			if _, err := fmt.Sscanf(val, "%f", &f); err == nil {
 				metrics[key] = float64(f)
@@ -250,7 +250,7 @@ func (sts *PagesState) handleCreateLog(c *gin.Context) {
 		}
 	}
 
-	_, err = sts.Storage.CreateFoodLogEntry(c, types.CreateFoodLogEntryParams{
+	_, err = sts.Storage.CreateFoodLogEntry(r.Context(), types.CreateFoodLogEntryParams{
 		UserID:    userId,
 		Name:      name,
 		Labels:    []string{},
@@ -259,38 +259,39 @@ func (sts *PagesState) handleCreateLog(c *gin.Context) {
 		Metrics:   metrics,
 	})
 	if err != nil {
-		c.String(http.StatusInternalServerError, "Failed to create log")
+		writeText(w, http.StatusInternalServerError, "Failed to create log")
 		return
 	}
 
-	c.Request.URL.RawQuery = "date=" + dateStr
+	r.URL.RawQuery = "date=" + dateStr
 
-	c.Header("HX-Redirect", "/logs?date="+dateStr)
-	sts.handleLogs(c)
+	w.Header().Set("HX-Redirect", "/logs?date="+dateStr)
+	sts.handleLogs(w, r)
 }
 
-func (sts *PagesState) handleUpdateLog(c *gin.Context) {
-	logId := c.Param("id")
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *PagesState) handleUpdateLog(w http.ResponseWriter, r *http.Request) {
+	logId := r.PathValue("id")
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	userId := *userIdPtr
 
 	logUuid, err := uuid.Parse(logId)
 	if err != nil {
-		c.String(http.StatusBadRequest, "Invalid log ID")
+		writeText(w, http.StatusBadRequest, "Invalid log ID")
 		return
 	}
 
-	name := c.PostForm("name")
-	dateStr := c.PostForm("date")
-	timeStr := c.PostForm("time")
-	durationStr := c.PostForm("duration")
+	_ = r.ParseForm()
+	name := r.PostForm.Get("name")
+	dateStr := r.PostForm.Get("date")
+	timeStr := r.PostForm.Get("time")
+	durationStr := r.PostForm.Get("duration")
 
 	if name == "" {
-		c.String(http.StatusBadRequest, "Name is required")
+		writeText(w, http.StatusBadRequest, "Name is required")
 		return
 	}
 
@@ -301,19 +302,19 @@ func (sts *PagesState) handleUpdateLog(c *gin.Context) {
 	}
 	endTime := startTime.Add(time.Duration(duration) * time.Minute)
 
-	user_id, err := auth.GetUserId(c)
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metricsConfig, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metricsConfig, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	metrics := make(map[string]float64)
 	for key := range *metricsConfig {
-		if val := c.PostForm("metric_" + key); val != "" {
+		if val := r.PostForm.Get("metric_" + key); val != "" {
 			var f float64
 			if _, err := fmt.Sscanf(val, "%f", &f); err == nil {
 				metrics[key] = float64(f)
@@ -321,7 +322,7 @@ func (sts *PagesState) handleUpdateLog(c *gin.Context) {
 		}
 	}
 
-	err = sts.Storage.UpdateFoodLogEntry(c, types.UpdateFoodLogEntryParams{
+	err = sts.Storage.UpdateFoodLogEntry(r.Context(), types.UpdateFoodLogEntryParams{
 		UserID:    userId,
 		ID:        logUuid,
 		Name:      name,
@@ -331,64 +332,65 @@ func (sts *PagesState) handleUpdateLog(c *gin.Context) {
 		Metrics:   metrics,
 	})
 	if err != nil {
-		c.String(http.StatusInternalServerError, "Failed to update log")
+		writeText(w, http.StatusInternalServerError, "Failed to update log")
 		return
 	}
 
-	c.Request.URL.RawQuery = "date=" + dateStr
+	r.URL.RawQuery = "date=" + dateStr
 
-	c.Header("HX-Redirect", "/logs?date="+dateStr)
-	sts.handleLogs(c)
+	w.Header().Set("HX-Redirect", "/logs?date="+dateStr)
+	sts.handleLogs(w, r)
 }
 
-func (sts *PagesState) handleDeleteLog(c *gin.Context) {
-	logId := c.Param("id")
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *PagesState) handleDeleteLog(w http.ResponseWriter, r *http.Request) {
+	logId := r.PathValue("id")
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	userId := *userIdPtr
 
 	logUuid, err := uuid.Parse(logId)
 	if err != nil {
-		c.String(http.StatusBadRequest, "Invalid log ID")
+		writeText(w, http.StatusBadRequest, "Invalid log ID")
 		return
 	}
 
-	entry, _ := sts.Storage.GetFoodLogEntry(c, types.GetFoodLogEntryParams{
+	entry, _ := sts.Storage.GetFoodLogEntry(r.Context(), types.GetFoodLogEntryParams{
 		UserID: userId,
 		ID:     logUuid,
 	})
 
-	err = sts.Storage.DeleteFoodLogEntry(c, types.DeleteFoodLogEntryParams{
+	err = sts.Storage.DeleteFoodLogEntry(r.Context(), types.DeleteFoodLogEntryParams{
 		UserID: userId,
 		ID:     logUuid,
 	})
 
 	if entry.ID != uuid.Nil {
-		c.Request.URL.RawQuery = "date=" + entry.TimeStart.Format("2006-01-02")
+		r.URL.RawQuery = "date=" + entry.TimeStart.Format("2006-01-02")
 	}
 
-	c.Header("HX-Redirect", "/logs?date="+entry.TimeStart.Format("2006-01-02"))
-	sts.handleLogs(c)
+	w.Header().Set("HX-Redirect", "/logs?date="+entry.TimeStart.Format("2006-01-02"))
+	sts.handleLogs(w, r)
 }
 
-func (sts *PagesState) handleTutorialLog(c *gin.Context) {
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *PagesState) handleTutorialLog(w http.ResponseWriter, r *http.Request) {
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	userId := *userIdPtr
 
-	name := c.PostForm("name")
-	dateStr := c.PostForm("date")
-	timeStr := c.PostForm("time")
-	durationStr := c.PostForm("duration")
+	_ = r.ParseForm()
+	name := r.PostForm.Get("name")
+	dateStr := r.PostForm.Get("date")
+	timeStr := r.PostForm.Get("time")
+	durationStr := r.PostForm.Get("duration")
 
 	if name == "" {
-		c.Redirect(http.StatusSeeOther, "/logs?tutorialStep=2")
+		http.Redirect(w, r, "/logs?tutorialStep=2", http.StatusSeeOther)
 		return
 	}
 
@@ -399,20 +401,20 @@ func (sts *PagesState) handleTutorialLog(c *gin.Context) {
 	}
 	endTime := startTime.Add(time.Duration(duration) * time.Minute)
 
-	user_id, err := auth.GetUserId(c)
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metricsConfig, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metricsConfig, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
 	metrics := make(map[string]float64)
 	for key := range *metricsConfig {
-		if val := c.PostForm("metric_" + key); val != "" {
+		if val := r.PostForm.Get("metric_" + key); val != "" {
 			var f float64
 			if _, err := fmt.Sscanf(val, "%f", &f); err == nil {
 				metrics[key] = float64(f)
@@ -420,7 +422,7 @@ func (sts *PagesState) handleTutorialLog(c *gin.Context) {
 		}
 	}
 
-	_, err = sts.Storage.CreateFoodLogEntry(c, types.CreateFoodLogEntryParams{
+	_, err = sts.Storage.CreateFoodLogEntry(r.Context(), types.CreateFoodLogEntryParams{
 		UserID:    userId,
 		Name:      name,
 		Labels:    []string{},
@@ -429,9 +431,9 @@ func (sts *PagesState) handleTutorialLog(c *gin.Context) {
 		Metrics:   metrics,
 	})
 	if err != nil {
-		c.Redirect(http.StatusSeeOther, "/logs?tutorialStep=2")
+		http.Redirect(w, r, "/logs?tutorialStep=2", http.StatusSeeOther)
 		return
 	}
 
-	c.Redirect(http.StatusSeeOther, "/logs?tutorialStep=3")
+	http.Redirect(w, r, "/logs?tutorialStep=3", http.StatusSeeOther)
 }

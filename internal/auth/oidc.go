@@ -10,8 +10,6 @@ import (
 	"net/url"
 
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/gin-contrib/sessions"
-	"github.com/gin-gonic/gin"
 	"github.com/gorilla/securecookie"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/rs/zerolog/log"
@@ -29,7 +27,7 @@ const (
 type oidcAuthenticator struct {
 	verifier          *oidc.IDTokenVerifier
 	oauth2Config      *oauth2.Config
-	sessionMiddleware gin.HandlerFunc
+	sessionMiddleware func(http.Handler) http.Handler
 	pendingCookies    *securecookie.SecureCookie
 	redirectURL       string
 	cookieSecure      bool
@@ -85,23 +83,23 @@ func NewOidcAuthenticator(cfg *config.ServerConfiguration) (Authenticator, error
 	}, nil
 }
 
-func (a *oidcAuthenticator) SessionMiddleware() gin.HandlerFunc {
+func (a *oidcAuthenticator) SessionMiddleware() func(http.Handler) http.Handler {
 	return a.sessionMiddleware
 }
 
-func (a *oidcAuthenticator) redirectURLFor(ctx *gin.Context) string {
+func (a *oidcAuthenticator) redirectURLFor(r *http.Request) string {
 	if a.redirectURL != "" {
 		return a.redirectURL
 	}
 	scheme := "http"
-	if ctx.Request.TLS != nil {
+	if r.TLS != nil {
 		scheme = "https"
 	}
-	if forwarded := ctx.GetHeader("X-Forwarded-Proto"); forwarded != "" {
+	if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded != "" {
 		scheme = forwarded
 	}
-	host := ctx.Request.Host
-	if forwarded := ctx.GetHeader("X-Forwarded-Host"); forwarded != "" {
+	host := r.Host
+	if forwarded := r.Header.Get("X-Forwarded-Host"); forwarded != "" {
 		host = forwarded
 	}
 	if host == "" {
@@ -110,34 +108,34 @@ func (a *oidcAuthenticator) redirectURLFor(ctx *gin.Context) string {
 	return scheme + "://" + host + callbackPath
 }
 
-func (a *oidcAuthenticator) RegisterRoutes(r *gin.Engine) {
-	r.GET(loginPath, a.handleLogin)
-	r.GET(callbackPath, a.handleCallback)
-	r.GET(logoutPath, a.handleLogout)
+func (a *oidcAuthenticator) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc(loginPath, a.handleLogin)
+	mux.HandleFunc(callbackPath, a.handleCallback)
+	mux.HandleFunc(logoutPath, a.handleLogout)
 }
 
 func (a *oidcAuthenticator) LogoutEndpoint() string {
 	return logoutPath
 }
 
-func (a *oidcAuthenticator) Middleware() gin.HandlerFunc {
-	return func(ctx *gin.Context) {
-		if isExempt(ctx.Request.URL.Path) {
-			ctx.Next()
-			return
-		}
-		if userId, ok := a.sessionUserId(ctx); ok {
-			ctx.Set(UserIdContextKey, userId)
-			ctx.Next()
-			return
-		}
-		loginRedirect(ctx)
-		ctx.Abort()
+func (a *oidcAuthenticator) Middleware() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isExempt(r.URL.Path) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if userId, ok := a.sessionUserId(r); ok {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIdKey, userId)))
+				return
+			}
+			loginRedirect(w, r)
+		})
 	}
 }
 
-func (a *oidcAuthenticator) sessionUserId(ctx *gin.Context) (string, bool) {
-	raw := sessions.Default(ctx).Get(sessionKeyUserId)
+func (a *oidcAuthenticator) sessionUserId(r *http.Request) (string, bool) {
+	raw := sessionFrom(r).Values[sessionKeyUserId]
 	userId, ok := raw.(string)
 	if !ok || userId == "" {
 		return "", false
@@ -145,120 +143,124 @@ func (a *oidcAuthenticator) sessionUserId(ctx *gin.Context) (string, bool) {
 	return userId, true
 }
 
-func (a *oidcAuthenticator) handleLogin(ctx *gin.Context) {
-	if _, ok := a.sessionUserId(ctx); ok {
-		ctx.Redirect(http.StatusSeeOther, postLoginTarget(ctx))
+func (a *oidcAuthenticator) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.sessionUserId(r); ok {
+		http.Redirect(w, r, postLoginTarget(r), http.StatusSeeOther)
 		return
 	}
 
 	state, err := randomToken()
 	if err != nil {
-		abortAuth(ctx, err)
+		abortAuth(w, r, err)
 		return
 	}
 	nonce, err := randomToken()
 	if err != nil {
-		abortAuth(ctx, err)
+		abortAuth(w, r, err)
 		return
 	}
 	verifier := oauth2.GenerateVerifier()
 
-	redirectUrl := a.redirectURLFor(ctx)
+	redirectUrl := a.redirectURLFor(r)
 	if redirectUrl == "" {
-		abortAuth(ctx, errors.New("could not determine the oauth2 callback url, set OPENFOODDIARY_OAUTH2_REDIRECT_URL"))
+		abortAuth(w, r, errors.New("could not determine the oauth2 callback url, set OPENFOODDIARY_OAUTH2_REDIRECT_URL"))
 		return
 	}
 
 	// The login state lives in the pending cookie, not in a session: an
 	// unauthenticated visitor must not be able to create server-side state.
-	if err := a.setPendingLogin(ctx, pendingLogin{
+	if err := a.setPendingLogin(w, pendingLogin{
 		State:    state,
 		Nonce:    nonce,
 		Verifier: verifier,
-		Redirect: postLoginTarget(ctx),
+		Redirect: postLoginTarget(r),
 	}); err != nil {
-		abortAuth(ctx, err)
+		abortAuth(w, r, err)
 		return
 	}
 
 	oauth2Config := *a.oauth2Config
 	oauth2Config.RedirectURL = redirectUrl
 
-	ctx.Redirect(http.StatusSeeOther, oauth2Config.AuthCodeURL(
+	http.Redirect(w, r, oauth2Config.AuthCodeURL(
 		state,
 		oidc.Nonce(nonce),
 		oauth2.S256ChallengeOption(verifier),
-	))
+	), http.StatusSeeOther)
 }
 
-func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
-	pending, valid := a.readPendingLogin(ctx)
+func (a *oidcAuthenticator) handleCallback(w http.ResponseWriter, r *http.Request) {
+	pending, valid := a.readPendingLogin(r)
 	if !valid {
-		abortAuth(ctx, errors.New("no pending login, please start the login flow again"))
+		abortAuth(w, r, errors.New("no pending login, please start the login flow again"))
 		return
 	}
-	a.clearPendingLogin(ctx)
+	a.clearPendingLogin(w)
 
-	if err := ctx.Request.ParseForm(); err != nil {
-		abortAuth(ctx, err)
+	if err := r.ParseForm(); err != nil {
+		abortAuth(w, r, err)
 		return
 	}
-	if providerErr := ctx.Request.Form.Get("error"); providerErr != "" {
-		abortAuth(ctx, fmt.Errorf("identity provider returned an error: %s", providerErr))
+	if providerErr := r.Form.Get("error"); providerErr != "" {
+		abortAuth(w, r, fmt.Errorf("identity provider returned an error: %s", providerErr))
 		return
 	}
-	if pending.State == "" || ctx.Request.Form.Get("state") != pending.State {
-		abortAuth(ctx, errors.New("oauth2 state mismatch, possible cross-site request forgery"))
+	if pending.State == "" || r.Form.Get("state") != pending.State {
+		abortAuth(w, r, errors.New("oauth2 state mismatch, possible cross-site request forgery"))
 		return
 	}
-	code := ctx.Request.Form.Get("code")
+	code := r.Form.Get("code")
 	if code == "" {
-		abortAuth(ctx, errors.New("no authorization code in the oauth2 callback"))
+		abortAuth(w, r, errors.New("no authorization code in the oauth2 callback"))
 		return
 	}
 
-	redirectUrl := a.redirectURLFor(ctx)
+	redirectUrl := a.redirectURLFor(r)
 	if redirectUrl == "" {
-		abortAuth(ctx, errors.New("could not determine the oauth2 callback url, set OPENFOODDIARY_OAUTH2_REDIRECT_URL"))
+		abortAuth(w, r, errors.New("could not determine the oauth2 callback url, set OPENFOODDIARY_OAUTH2_REDIRECT_URL"))
 		return
 	}
 	oauth2Config := *a.oauth2Config
 	oauth2Config.RedirectURL = redirectUrl
 
-	token, err := oauth2Config.Exchange(ctx.Request.Context(), code, oauth2.VerifierOption(pending.Verifier))
+	token, err := oauth2Config.Exchange(r.Context(), code, oauth2.VerifierOption(pending.Verifier))
 	if err != nil {
-		abortAuth(ctx, fmt.Errorf("could not exchange the authorization code: %w", err))
+		abortAuth(w, r, fmt.Errorf("could not exchange the authorization code: %w", err))
 		return
 	}
 
 	rawIdToken, ok := token.Extra("id_token").(string)
 	if !ok || rawIdToken == "" {
-		abortAuth(ctx, errors.New("no id_token in the oauth2 token response"))
+		abortAuth(w, r, errors.New("no id_token in the oauth2 token response"))
 		return
 	}
 
-	idToken, err := a.verifier.Verify(ctx.Request.Context(), rawIdToken)
+	idToken, err := a.verifier.Verify(r.Context(), rawIdToken)
 	if err != nil {
-		abortAuth(ctx, fmt.Errorf("could not verify the id_token: %w", err))
+		abortAuth(w, r, fmt.Errorf("could not verify the id_token: %w", err))
 		return
 	}
 	if idToken.Nonce != pending.Nonce {
-		abortAuth(ctx, errors.New("id_token nonce mismatch"))
+		abortAuth(w, r, errors.New("id_token nonce mismatch"))
 		return
 	}
 
 	if idToken.Subject == "" {
-		abortAuth(ctx, errors.New("the id_token has no sub claim"))
+		abortAuth(w, r, errors.New("the id_token has no sub claim"))
 		return
 	}
 
 	// First (and only) server-side session this flow creates: the user is
 	// authenticated at this point.
-	sess := sessions.Default(ctx)
-	sess.Set(sessionKeyUserId, idToken.Subject)
-	sess.Options(a.cookieOptions())
-	if err := sess.Save(); err != nil {
-		abortAuth(ctx, err)
+	sess := sessionFrom(r)
+	sess.Values[sessionKeyUserId] = idToken.Subject
+	sess.Options.Path = "/"
+	sess.Options.MaxAge = a.maxAge
+	sess.Options.HttpOnly = true
+	sess.Options.Secure = a.cookieSecure
+	sess.Options.SameSite = http.SameSiteLaxMode
+	if err := sess.Save(r, w); err != nil {
+		abortAuth(w, r, err)
 		return
 	}
 
@@ -266,45 +268,35 @@ func (a *oidcAuthenticator) handleCallback(ctx *gin.Context) {
 	if !isSafeRedirect(redirect) {
 		redirect = "/logs"
 	}
-	ctx.Redirect(http.StatusSeeOther, redirect)
+	http.Redirect(w, r, redirect, http.StatusSeeOther)
 }
 
-func (a *oidcAuthenticator) handleLogout(ctx *gin.Context) {
-	sess := sessions.Default(ctx)
-	sess.Clear()
-	sess.Options(sessions.Options{
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   a.cookieSecure,
-		SameSite: http.SameSiteLaxMode,
-	})
-	if err := sess.Save(); err != nil {
-		abortAuth(ctx, err)
+func (a *oidcAuthenticator) handleLogout(w http.ResponseWriter, r *http.Request) {
+	sess := sessionFrom(r)
+	for key := range sess.Values {
+		delete(sess.Values, key)
+	}
+	sess.Options.Path = "/"
+	sess.Options.MaxAge = -1
+	sess.Options.HttpOnly = true
+	sess.Options.Secure = a.cookieSecure
+	sess.Options.SameSite = http.SameSiteLaxMode
+	if err := sess.Save(r, w); err != nil {
+		abortAuth(w, r, err)
 		return
 	}
 	if a.providerLogoutURL != "" {
-		ctx.Redirect(http.StatusSeeOther, a.providerLogoutURL)
+		http.Redirect(w, r, a.providerLogoutURL, http.StatusSeeOther)
 		return
 	}
-	ctx.Redirect(http.StatusSeeOther, loginPath)
+	http.Redirect(w, r, loginPath, http.StatusSeeOther)
 }
 
-func (a *oidcAuthenticator) cookieOptions() sessions.Options {
-	return sessions.Options{
-		Path:     "/",
-		MaxAge:   a.maxAge,
-		HttpOnly: true,
-		Secure:   a.cookieSecure,
-		SameSite: http.SameSiteLaxMode,
-	}
-}
-
-func postLoginTarget(ctx *gin.Context) string {
-	if redirect := ctx.Query("redirect"); isSafeRedirect(redirect) {
+func postLoginTarget(r *http.Request) string {
+	if redirect := r.URL.Query().Get("redirect"); isSafeRedirect(redirect) {
 		return redirect
 	}
-	if referer := ctx.Request.Referer(); referer != "" {
+	if referer := r.Referer(); referer != "" {
 		if u, err := url.Parse(referer); err == nil && isSafeRedirect(u.Path) {
 			return u.Path
 		}
@@ -330,7 +322,7 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
-func abortAuth(ctx *gin.Context, err error) {
-	log.Error().Err(err).Str("path", ctx.Request.URL.Path).Msg("auth flow failed")
-	reject(ctx, http.StatusUnauthorized, errors.New("authentication failed"))
+func abortAuth(w http.ResponseWriter, r *http.Request, err error) {
+	log.Error().Err(err).Str("path", r.URL.Path).Msg("auth flow failed")
+	reject(w, http.StatusUnauthorized, errors.New("authentication failed"))
 }

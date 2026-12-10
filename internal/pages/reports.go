@@ -4,29 +4,28 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/openhealthsuite/diary/internal/auth"
 )
 
-func (sts *PagesState) handleReports(c *gin.Context) {
-	user_id, err := auth.GetUserId(c)
+func (sts *PagesState) handleReports(w http.ResponseWriter, r *http.Request) {
+	user_id, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metrics, err := sts.Metrics.GetUserMetrics(c, *user_id)
+	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
-		c.AbortWithError(500, err)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	topMetric := sts.Metrics.GetTopMetric(*metrics)
 
-	data := gin.H{
+	data := map[string]any{
 		"CurrentPath":   "/reports",
 		"Metrics":       *metrics,
 		"TopMetric":     topMetric,
 		"ThirtyDaysAgo": time.Now().Add((time.Hour * 24 * 29) * -1).Format("2006-01-02"),
 	}
 
-	c.HTML(http.StatusOK, "pages/reports", data)
+	sts.renderHTML(w, "pages/reports", data)
 }

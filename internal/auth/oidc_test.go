@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/gomodule/redigo/redis"
@@ -234,27 +233,26 @@ func newOidcTestConfig(p *fakeProvider, redisUrl string) *config.ServerConfigura
 	}
 }
 
-func newOidcTestEngine(t *testing.T, cfg *config.ServerConfiguration) *gin.Engine {
+func newOidcTestEngine(t *testing.T, cfg *config.ServerConfiguration) (*http.ServeMux, http.Handler) {
 	t.Helper()
-	gin.SetMode(gin.TestMode)
 
 	authr, err := NewAuthenticator(cfg)
 	require.NoError(t, err)
 
-	r := gin.New()
-	r.Use(authr.SessionMiddleware())
-	r.Use(authr.Middleware())
-	authr.RegisterRoutes(r)
-	r.GET("/logs", func(ctx *gin.Context) {
-		uid, err := GetUserId(ctx)
+	mux := http.NewServeMux()
+	authr.RegisterRoutes(mux)
+	mux.HandleFunc("/logs", func(w http.ResponseWriter, r *http.Request) {
+		uid, err := GetUserId(r)
 		if err != nil {
-			ctx.AbortWithError(500, err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		ctx.String(200, "logs-for:"+*uid)
+		w.Write([]byte("logs-for:" + *uid))
 	})
-	r.GET("/config", func(ctx *gin.Context) { ctx.String(200, "config-page") })
-	return r
+	mux.HandleFunc("/config", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("config-page"))
+	})
+	return mux, authr.SessionMiddleware()(authr.Middleware()(mux))
 }
 
 func newBrowserClient(t *testing.T) *http.Client {
@@ -272,7 +270,7 @@ func newBrowserClient(t *testing.T) *http.Client {
 func Test_Oidc_HappyPath(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -290,7 +288,7 @@ func Test_Oidc_HappyPath(t *testing.T) {
 func Test_Oidc_LoginIssuesStateNonceAndPkce(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -318,7 +316,7 @@ func Test_Oidc_LoginIssuesStateNonceAndPkce(t *testing.T) {
 func Test_Oidc_RedirectsToLoginAndRemembersTarget(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -349,7 +347,7 @@ func Test_Oidc_LoginDoesNotCreateSessions(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
 	cfg := newOidcTestConfig(provider, redisUrl)
-	r := newOidcTestEngine(t, cfg)
+	_, r := newOidcTestEngine(t, cfg)
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -380,7 +378,7 @@ func Test_Oidc_LoginDoesNotCreateSessions(t *testing.T) {
 func Test_Oidc_CallbackWithoutPendingLogin(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -393,7 +391,7 @@ func Test_Oidc_CallbackWithoutPendingLogin(t *testing.T) {
 func Test_Oidc_RejectsTamperedPendingCookie(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -428,7 +426,7 @@ func Test_Oidc_RejectsTamperedPendingCookie(t *testing.T) {
 func Test_Oidc_ApiGets401(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -440,8 +438,8 @@ func Test_Oidc_ApiGets401(t *testing.T) {
 func Test_Oidc_PingIsExempt(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
-	r.GET("/api/ping", func(ctx *gin.Context) { ctx.String(200, "OK") })
+	mux, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, req *http.Request) { w.Write([]byte("OK")) })
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -453,7 +451,7 @@ func Test_Oidc_PingIsExempt(t *testing.T) {
 func Test_Oidc_HtmxGets401(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -472,7 +470,7 @@ func Test_Oidc_ApiAuthenticated(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
 	cfg := newOidcTestConfig(provider, redisUrl)
-	r := newOidcTestEngine(t, cfg)
+	_, r := newOidcTestEngine(t, cfg)
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -494,7 +492,7 @@ func Test_Oidc_ApiAuthenticated(t *testing.T) {
 func Test_Oidc_LogoutClearsSession(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -529,7 +527,7 @@ func Test_Oidc_RejectsStateMismatch(t *testing.T) {
 		target.RawQuery = query.Encode()
 		http.Redirect(w, r, target.String(), http.StatusSeeOther)
 	}
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -541,7 +539,7 @@ func Test_Oidc_RejectsNonceMismatch(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
 	provider.nonceOverride = "not-the-nonce-we-sent"
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -553,7 +551,7 @@ func Test_Oidc_RejectsForeignAudience(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
 	provider.audienceOverride = "some-other-client"
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -568,7 +566,7 @@ func Test_Oidc_RejectsUntrustedSigner(t *testing.T) {
 	require.NoError(t, err)
 	provider.signKeyOverride = rogueKey
 
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -581,7 +579,7 @@ func Test_Oidc_RejectsMissingIdToken(t *testing.T) {
 	provider := newFakeProvider(t)
 	provider.omitIdToken = true
 
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -603,7 +601,7 @@ func Test_Oidc_UserIdIsTheSubject(t *testing.T) {
 	provider.subject = "sub-abc-123"
 	provider.email = "ignored@example.com"
 
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -617,7 +615,7 @@ func Test_Oidc_RejectsEmptySubject(t *testing.T) {
 	provider := newFakeProvider(t)
 	provider.subject = ""
 
-	r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
+	_, r := newOidcTestEngine(t, newOidcTestConfig(provider, redisUrl))
 	server := httptest.NewServer(r)
 	defer server.Close()
 
@@ -630,14 +628,15 @@ func Test_Oidc_SessionSecretIsStableAcrossRestarts(t *testing.T) {
 	provider := newFakeProvider(t)
 	cfg := newOidcTestConfig(provider, redisUrl)
 
-	first := newOidcTestEngine(t, cfg)
+	_, first := newOidcTestEngine(t, cfg)
 	serverA := httptest.NewServer(first)
 	client := newBrowserClient(t)
 	resp := followRedirects(client, serverA.URL+"/logs")
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	serverA.Close()
 
-	serverB := httptest.NewServer(newOidcTestEngine(t, cfg))
+	_, second := newOidcTestEngine(t, cfg)
+	serverB := httptest.NewServer(second)
 	defer serverB.Close()
 
 	afterRestart := followRedirects(client, serverB.URL+"/logs")

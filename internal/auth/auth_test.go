@@ -1,35 +1,36 @@
 package auth
 
 import (
+	"context"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func Test_GetUserId_HappyPath(xt *testing.T) {
-	gc, _ := gin.CreateTestContext(httptest.NewRecorder())
 	testuserid := "some-user-id"
-	gc.Set("userId", testuserid)
-	uid, err := GetUserId(gc)
+	r := httptest.NewRequest("GET", "/", nil)
+	r = r.WithContext(context.WithValue(r.Context(), userIdKey, testuserid))
+	uid, err := GetUserId(r)
 	require.NoError(xt, err)
 	assert.Equal(xt, testuserid, *uid)
 }
 
 func Test_GetUserId_Missing(xt *testing.T) {
-	gc, _ := gin.CreateTestContext(httptest.NewRecorder())
-	uid, err := GetUserId(gc)
+	r := httptest.NewRequest("GET", "/", nil)
+	uid, err := GetUserId(r)
 	require.Error(xt, err)
 	assert.Nil(xt, uid)
 	assert.Equal(xt, ErrNoUserIdentification, err)
 }
 
 func Test_GetUserId_NotString(xt *testing.T) {
-	gc, _ := gin.CreateTestContext(httptest.NewRecorder())
-	gc.Set("userId", 123)
-	uid, err := GetUserId(gc)
+	r := httptest.NewRequest("GET", "/", nil)
+	r = r.WithContext(context.WithValue(r.Context(), userIdKey, 123))
+	uid, err := GetUserId(r)
 	require.Error(xt, err)
 	assert.Nil(xt, uid)
 	assert.Equal(xt, ErrNoUserIdentification, err)
@@ -94,20 +95,20 @@ func Test_NewAuthenticator_UnreachableIssuer(xt *testing.T) {
 func Test_SingleUserMiddleware_PinsUserId(xt *testing.T) {
 	authr := NewSingleUserAuthenticator("pinned-user")
 
-	r := gin.New()
-	r.Use(authr.Middleware())
-	authr.RegisterRoutes(r)
-	r.GET("/thing", func(ctx *gin.Context) {
-		uid, err := GetUserId(ctx)
+	mux := http.NewServeMux()
+	authr.RegisterRoutes(mux)
+	mux.HandleFunc("/thing", func(w http.ResponseWriter, r *http.Request) {
+		uid, err := GetUserId(r)
 		if err != nil {
-			ctx.AbortWithError(500, err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		ctx.String(200, *uid)
+		w.Write([]byte(*uid))
 	})
+	handler := authr.Middleware()(mux)
 
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest("GET", "/thing", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/thing", nil))
 
 	assert.Equal(xt, 200, rec.Code)
 	assert.Equal(xt, "pinned-user", rec.Body.String())
@@ -116,21 +117,22 @@ func Test_SingleUserMiddleware_PinsUserId(xt *testing.T) {
 func Test_SingleUserMiddleware_IgnoresAnySuppliedIdentity(xt *testing.T) {
 	authr := NewSingleUserAuthenticator("pinned-user")
 
-	r := gin.New()
-	r.Use(authr.Middleware())
-	r.GET("/thing", func(ctx *gin.Context) {
-		uid, err := GetUserId(ctx)
+	mux := http.NewServeMux()
+	authr.RegisterRoutes(mux)
+	mux.HandleFunc("/thing", func(w http.ResponseWriter, r *http.Request) {
+		uid, err := GetUserId(r)
 		if err != nil {
-			ctx.AbortWithError(500, err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		ctx.String(200, *uid)
+		w.Write([]byte(*uid))
 	})
+	handler := authr.Middleware()(mux)
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/thing", nil)
 	req.Header.Set("x-openfooddiary-userid", "someone-else")
-	r.ServeHTTP(rec, req)
+	handler.ServeHTTP(rec, req)
 
 	assert.Equal(xt, 200, rec.Code)
 	assert.Equal(xt, "pinned-user", rec.Body.String())

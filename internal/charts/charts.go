@@ -2,10 +2,10 @@ package charts
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/openhealthsuite/diary/internal/auth"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
@@ -29,7 +29,7 @@ func Setup(
 	storage strgtyp.Storage,
 	metrics metrics.MetricsProvider,
 	foodLogs foodlogs.FoodLogService,
-	r *gin.Engine,
+	mux *http.ServeMux,
 ) error {
 	sts := &ChartsState{
 		Config:   config,
@@ -38,36 +38,36 @@ func Setup(
 		Metrics:  metrics,
 	}
 
-	sts.registerRoutes(r)
+	sts.registerRoutes(mux)
 
 	return nil
 }
 
-func writePlotToResponse(c *gin.Context, p *plot.Plot) {
-	c.Writer.Header().Set("Content-Type", "image/svg+xml")
+func writePlotToResponse(w http.ResponseWriter, p *plot.Plot) {
+	w.Header().Set("Content-Type", "image/svg+xml")
 	wt, _ := p.WriterTo(4*vg.Inch, 3*vg.Inch, "svg")
-	wt.WriteTo(c.Writer)
+	wt.WriteTo(w)
 }
 
-func (sts *ChartsState) registerRoutes(r *gin.Engine) {
-	r.GET("/charts/test.svg", sts.handleTestSvg)
+func (sts *ChartsState) registerRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /charts/test.svg", sts.handleTestSvg)
 
-	r.GET("/charts/:metric/total.svg", sts.handleMetricTotals)
-	r.GET("/charts/:metric/minutes.svg", sts.handleMetricMinutePeaks)
+	mux.HandleFunc("GET /charts/{metric}/total.svg", sts.handleMetricTotals)
+	mux.HandleFunc("GET /charts/{metric}/minutes.svg", sts.handleMetricMinutePeaks)
 }
 
-func (sts *ChartsState) handleTestSvg(c *gin.Context) {
+func (sts *ChartsState) handleTestSvg(w http.ResponseWriter, r *http.Request) {
 	p := plot.New()
 
 	values := plotter.Values{3, 5, 2, 7}
 	bars, _ := plotter.NewBarChart(values, vg.Points(20))
 	p.Add(bars)
 
-	writePlotToResponse(c, p)
+	writePlotToResponse(w, p)
 }
 
-func parseDateParam(c *gin.Context, param string, defaultVal time.Time) time.Time {
-	dateStr := c.Query(param)
+func parseDateParam(r *http.Request, param string, defaultVal time.Time) time.Time {
+	dateStr := r.URL.Query().Get(param)
 	if dateStr == "" {
 		return time.Date(defaultVal.Year(), defaultVal.Month(), defaultVal.Day(), 0, 0, 0, 0, defaultVal.Location())
 	}
@@ -78,21 +78,21 @@ func parseDateParam(c *gin.Context, param string, defaultVal time.Time) time.Tim
 	return parsed
 }
 
-func (sts *ChartsState) handleMetricTotals(c *gin.Context) {
-	metric := c.Param("metric")
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *ChartsState) handleMetricTotals(w http.ResponseWriter, r *http.Request) {
+	metric := r.PathValue("metric")
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	stdt := parseDateParam(c, "startdate", time.Now().Add((time.Hour*24*6)*-1))
-	eddt := parseDateParam(c, "enddate", time.Now())
+	stdt := parseDateParam(r, "startdate", time.Now().Add((time.Hour*24*6)*-1))
+	eddt := parseDateParam(r, "enddate", time.Now())
 
 	eddt = eddt.Add(time.Hour * 23)
 	eddt = eddt.Add(time.Minute * 59)
 	eddt = eddt.Add(time.Second * 59)
 
-	lgs, err := sts.FoodLogs.GetLogsBetweenDateTimes(c, *userIdPtr, stdt, eddt)
+	lgs, err := sts.FoodLogs.GetLogsBetweenDateTimes(r.Context(), *userIdPtr, stdt, eddt)
 
 	days := []string{}
 	weekdays := []string{}
@@ -123,24 +123,24 @@ func (sts *ChartsState) handleMetricTotals(c *gin.Context) {
 	p.NominalX(weekdays...)
 	p.Add(plotter.NewGrid())
 
-	writePlotToResponse(c, p)
+	writePlotToResponse(w, p)
 }
 
-func (sts *ChartsState) handleMetricMinutePeaks(c *gin.Context) {
-	metric := c.Param("metric")
-	userIdPtr, err := auth.GetUserId(c)
+func (sts *ChartsState) handleMetricMinutePeaks(w http.ResponseWriter, r *http.Request) {
+	metric := r.PathValue("metric")
+	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
-		c.AbortWithError(403, err)
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	stdt := parseDateParam(c, "startdate", time.Now().Add((time.Hour*24*6)*-1))
-	eddt := parseDateParam(c, "enddate", time.Now())
+	stdt := parseDateParam(r, "startdate", time.Now().Add((time.Hour*24*6)*-1))
+	eddt := parseDateParam(r, "enddate", time.Now())
 
 	eddt = eddt.Add(time.Hour * 23)
 	eddt = eddt.Add(time.Minute * 59)
 	eddt = eddt.Add(time.Second * 59)
 
-	lgs, err := sts.FoodLogs.GetLogsBetweenDateTimes(c, *userIdPtr, stdt, eddt)
+	lgs, err := sts.FoodLogs.GetLogsBetweenDateTimes(r.Context(), *userIdPtr, stdt, eddt)
 
 	minutes := []float64{}
 	labels := []string{}
@@ -182,7 +182,7 @@ func (sts *ChartsState) handleMetricMinutePeaks(c *gin.Context) {
 	p.NominalX(labels...)
 	p.Add(plotter.NewGrid())
 
-	writePlotToResponse(c, p)
+	writePlotToResponse(w, p)
 }
 
 func dayMinutes(t time.Time) int {
