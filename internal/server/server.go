@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/openhealthsuite/diary/internal/api"
 	"github.com/openhealthsuite/diary/internal/auth"
 	"github.com/openhealthsuite/diary/internal/charts"
@@ -66,37 +66,52 @@ func (sts *ServerState) setupAuth() error {
 }
 
 func (sts *ServerState) setupHttpServer() error {
-	r := gin.Default()
+	mux := http.NewServeMux()
 
+	sts.auth.RegisterRoutes(mux)
+
+	err := pages.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
+
+	if err != nil {
+		return err
+	}
+
+	err = charts.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
+	if err != nil {
+		return err
+	}
+
+	err = api.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
+
+	if err != nil {
+		return err
+	}
+
+	var handler http.Handler = mux
+	handler = sts.auth.Middleware()(handler)
 	if sessionMiddleware := sts.auth.SessionMiddleware(); sessionMiddleware != nil {
-		r.Use(sessionMiddleware)
+		handler = sessionMiddleware(handler)
 	}
-	r.Use(sts.auth.Middleware())
-	sts.auth.RegisterRoutes(r)
-
-	err := pages.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, r)
-
-	if err != nil {
-		return err
-	}
-
-	err = charts.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, r)
-	if err != nil {
-		return err
-	}
-
-	err = api.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, r)
-
-	if err != nil {
-		return err
-	}
+	handler = recoveryMiddleware(handler)
 
 	sts.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", sts.Config.Port),
-		Handler:           r,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return nil
+}
+
+func recoveryMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Error().Msgf("panic recovered: %v\n%s", rec, debug.Stack())
+				w.WriteHeader(http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 type ServerState struct {
