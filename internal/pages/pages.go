@@ -1,13 +1,14 @@
 package pages
 
 import (
+	"html/template"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
 	strgtyp "github.com/openhealthsuite/diary/internal/storage/types"
+	"github.com/rs/zerolog/log"
 )
 
 type PagesState struct {
@@ -15,6 +16,8 @@ type PagesState struct {
 	Storage  strgtyp.Storage
 	Metrics  metrics.MetricsProvider
 	FoodLogs foodlogs.FoodLogService
+
+	tmpl *template.Template
 }
 
 func Setup(
@@ -22,7 +25,7 @@ func Setup(
 	storage strgtyp.Storage,
 	metrics metrics.MetricsProvider,
 	foodLogs foodlogs.FoodLogService,
-	r *gin.Engine,
+	mux *http.ServeMux,
 ) error {
 	sts := &PagesState{
 		Config:   config,
@@ -31,20 +34,19 @@ func Setup(
 		Metrics:  metrics,
 	}
 
-	err := sts.setupTemplateRendering(r)
+	err := sts.setupTemplateRendering()
 	if err != nil {
 		return err
 	}
 
-	sts.registerStatic(r)
+	sts.registerStatic(mux)
 
-	sts.registerRoutes(r)
+	sts.registerRoutes(mux)
 
 	return nil
 }
 
-func (sts *PagesState) setupTemplateRendering(r *gin.Engine) error {
-	r.SetFuncMap(templateFuncs())
+func (sts *PagesState) setupTemplateRendering() error {
 	tmpldr := "web/template"
 	if sts.Config.TemplateDirectory != "" {
 		tmpldr = sts.Config.TemplateDirectory
@@ -53,41 +55,66 @@ func (sts *PagesState) setupTemplateRendering(r *gin.Engine) error {
 	if err != nil {
 		return err
 	}
-	r.SetHTMLTemplate(tmpl)
+	sts.tmpl = tmpl
 	return nil
 }
 
-func (sts *PagesState) registerStatic(r *gin.Engine) {
+func (sts *PagesState) renderHTML(w http.ResponseWriter, name string, data any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	if err := sts.tmpl.ExecuteTemplate(w, name, data); err != nil {
+		log.Error().Err(err).Str("template", name).Msg("template rendering failed")
+	}
+}
+
+func writeText(w http.ResponseWriter, status int, s string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(status)
+	w.Write([]byte(s))
+}
+
+func (sts *PagesState) registerStatic(mux *http.ServeMux) {
 	stscdir := "web/static"
 	if sts.Config.StaticDirectory != "" {
 		stscdir = sts.Config.StaticDirectory
 	}
-	r.StaticFile("/favicon.ico", stscdir+"/favicon.ico")
-	r.Static("/static", stscdir)
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, stscdir+"/favicon.ico")
+	})
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(stscdir))))
 }
 
-func (sts *PagesState) registerRoutes(r *gin.Engine) {
-	r.GET("/", func(ctx *gin.Context) {
-		ctx.Redirect(http.StatusSeeOther, "/logs")
+func (sts *PagesState) registerRoutes(mux *http.ServeMux) {
+	// A bare "/" pattern also catches unknown paths (a method-restricted
+	// "GET /" would conflict with the "/static/" subtree pattern), so it
+	// reproduces gin's default 404 for anything that is not the root.
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte("404 page not found"))
+			return
+		}
+		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
-	r.GET("/config", sts.handleConfig)
+	mux.HandleFunc("GET /config", sts.handleConfig)
 
-	r.GET("/logs", sts.handleLogs)
-	r.GET("/logs/new", sts.handleNewLogForm)
-	r.GET("/logs/:id", sts.handleEditLogForm)
+	mux.HandleFunc("GET /logs", sts.handleLogs)
+	mux.HandleFunc("GET /logs/new", sts.handleNewLogForm)
+	mux.HandleFunc("GET /logs/{id}", sts.handleEditLogForm)
 
-	r.POST("/logs", sts.handleCreateLog)
-	r.PUT("/logs/:id", sts.handleUpdateLog)
-	r.DELETE("/logs/:id", sts.handleDeleteLog)
+	mux.HandleFunc("POST /logs", sts.handleCreateLog)
+	mux.HandleFunc("PUT /logs/{id}", sts.handleUpdateLog)
+	mux.HandleFunc("DELETE /logs/{id}", sts.handleDeleteLog)
 
-	r.GET("/reports", sts.handleReports)
+	mux.HandleFunc("GET /reports", sts.handleReports)
 
-	r.POST("/config/metrics", sts.handleSaveMetrics)
-	r.POST("/config/metrics/new", sts.handleCreateMetric)
-	r.DELETE("/config/metrics/:key", sts.handleDeleteMetric)
-	r.GET("/config/purge", sts.handlePurgePage)
-	r.DELETE("/config/purge", sts.handlePurgeLogs)
-	r.GET("/config/upload", sts.handleUploadPage)
+	mux.HandleFunc("POST /config/metrics", sts.handleSaveMetrics)
+	mux.HandleFunc("POST /config/metrics/new", sts.handleCreateMetric)
+	mux.HandleFunc("DELETE /config/metrics/{key}", sts.handleDeleteMetric)
+	mux.HandleFunc("GET /config/purge", sts.handlePurgePage)
+	mux.HandleFunc("DELETE /config/purge", sts.handlePurgeLogs)
+	mux.HandleFunc("GET /config/upload", sts.handleUploadPage)
 
-	r.POST("/tutorial/log", sts.handleTutorialLog)
+	mux.HandleFunc("POST /tutorial/log", sts.handleTutorialLog)
 }

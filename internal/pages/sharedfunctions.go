@@ -1,15 +1,15 @@
 package pages
 
 import (
+	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
 )
 
-func parseDateParam(c *gin.Context, param string, defaultVal time.Time) time.Time {
-	dateStr := c.Query(param)
+func parseDateParam(r *http.Request, param string, defaultVal time.Time) time.Time {
+	dateStr := r.URL.Query().Get(param)
 	if dateStr == "" {
 		return defaultVal
 	}
@@ -20,8 +20,8 @@ func parseDateParam(c *gin.Context, param string, defaultVal time.Time) time.Tim
 	return parsed
 }
 
-func parseDateTimeParam(c *gin.Context, param string, defaultVal time.Time) time.Time {
-	dateStr := c.Query(param)
+func parseDateTimeParam(r *http.Request, param string, defaultVal time.Time) time.Time {
+	dateStr := r.URL.Query().Get(param)
 	if dateStr == "" {
 		return defaultVal
 	}
