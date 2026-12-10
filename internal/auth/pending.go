@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/gorilla/securecookie"
 )
 
@@ -47,12 +46,12 @@ func newPendingCookieStore(secret string) (*securecookie.SecureCookie, error) {
 	return store, nil
 }
 
-func (a *oidcAuthenticator) setPendingLogin(ctx *gin.Context, p pendingLogin) error {
+func (a *oidcAuthenticator) setPendingLogin(w http.ResponseWriter, p pendingLogin) error {
 	value, err := a.pendingCookies.Encode(pendingCookieName, p)
 	if err != nil {
 		return err
 	}
-	http.SetCookie(ctx.Writer, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{
 		Name:     pendingCookieName,
 		Value:    value,
 		Path:     "/",
@@ -64,8 +63,8 @@ func (a *oidcAuthenticator) setPendingLogin(ctx *gin.Context, p pendingLogin) er
 	return nil
 }
 
-func (a *oidcAuthenticator) clearPendingLogin(ctx *gin.Context) {
-	http.SetCookie(ctx.Writer, &http.Cookie{
+func (a *oidcAuthenticator) clearPendingLogin(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
 		Name:     pendingCookieName,
 		Value:    "",
 		Path:     "/",
@@ -76,13 +75,13 @@ func (a *oidcAuthenticator) clearPendingLogin(ctx *gin.Context) {
 	})
 }
 
-func (a *oidcAuthenticator) readPendingLogin(ctx *gin.Context) (pendingLogin, bool) {
-	value, err := ctx.Cookie(pendingCookieName)
+func (a *oidcAuthenticator) readPendingLogin(r *http.Request) (pendingLogin, bool) {
+	cookie, err := r.Cookie(pendingCookieName)
 	if err != nil {
 		return pendingLogin{}, false
 	}
 	var p pendingLogin
-	if err := a.pendingCookies.Decode(pendingCookieName, value, &p); err != nil {
+	if err := a.pendingCookies.Decode(pendingCookieName, cookie.Value, &p); err != nil {
 		return pendingLogin{}, false
 	}
 	return p, true

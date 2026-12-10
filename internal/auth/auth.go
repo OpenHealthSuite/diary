@@ -1,19 +1,22 @@
 package auth
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/config"
 )
 
-const UserIdContextKey = "userId"
+type contextKey string
+
+const userIdKey contextKey = "userId"
 
 type Authenticator interface {
-	SessionMiddleware() gin.HandlerFunc
-	Middleware() gin.HandlerFunc
-	RegisterRoutes(r *gin.Engine)
+	SessionMiddleware() func(http.Handler) http.Handler
+	Middleware() func(http.Handler) http.Handler
+	RegisterRoutes(mux *http.ServeMux)
 	LogoutEndpoint() string
 }
 
@@ -29,15 +32,17 @@ var (
 	ErrNoAuthConfigured     = errors.New("no authentication configured: set either OPENFOODDIARY_USERID or the OPENFOODDIARY_OAUTH2_* variables")
 )
 
-func GetUserId(c *gin.Context) (*string, error) {
-	userId, ok := c.Get(UserIdContextKey)
-	strid, ok2 := userId.(string)
-	if !ok || !ok2 {
+func GetUserId(r *http.Request) (*string, error) {
+	userId, ok := r.Context().Value(userIdKey).(string)
+	if !ok {
 		return nil, ErrNoUserIdentification
 	}
-	return &strid, nil
+	return &userId, nil
 }
 
-func reject(ctx *gin.Context, status int32, err error) {
-	ctx.AbortWithStatusJSON(int(status), generated.Error{Code: status, Message: err.Error()})
+func reject(w http.ResponseWriter, status int32, err error) {
+	body, _ := json.Marshal(generated.Error{Code: status, Message: err.Error()})
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(int(status))
+	w.Write(body)
 }

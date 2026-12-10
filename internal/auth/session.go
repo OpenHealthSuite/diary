@@ -1,36 +1,47 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"net/http"
 
 	"github.com/boj/redistore"
-	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/redis"
-	"github.com/gin-gonic/gin"
+	"github.com/gorilla/sessions"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/rs/zerolog/log"
 )
 
 const redisPoolMaxIdle = 10
 
-type rediStore struct {
-	*redistore.RediStore
+type sessionContextKey struct{}
+
+// sessionFrom returns the session the session middleware placed on the
+// request. It is only non-nil in the oauth2 flow, whose routes always run
+// behind that middleware.
+func sessionFrom(r *http.Request) *sessions.Session {
+	sess, _ := r.Context().Value(sessionContextKey{}).(*sessions.Session)
+	return sess
 }
 
-func (s *rediStore) Options(options sessions.Options) {
-	s.RediStore.Options = options.ToGorillaOptions()
-}
-
-func newSessionMiddleware(cfg *config.ServerConfiguration) (gin.HandlerFunc, error) {
+func newSessionMiddleware(cfg *config.ServerConfiguration) (func(http.Handler) http.Handler, error) {
 	store, err := newRedisStore(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return sessions.Sessions(cfg.SessionCookieName, store), nil
+	cookieName := cfg.SessionCookieName
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			sess, err := store.Get(r, cookieName)
+			if err != nil {
+				log.Warn().Err(err).Msg("could not load the session, starting a new one")
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionContextKey{}, sess)))
+		})
+	}, nil
 }
 
-func newRedisStore(cfg *config.ServerConfiguration) (redis.Store, error) {
+func newRedisStore(cfg *config.ServerConfiguration) (*redistore.RediStore, error) {
 	authKey, encryptKey, err := sessionKeyPairs(cfg.SessionSecret)
 	if err != nil {
 		return nil, err
@@ -49,7 +60,7 @@ func newRedisStore(cfg *config.ServerConfiguration) (redis.Store, error) {
 	}
 	conn.Close()
 
-	return &rediStore{RediStore: str}, nil
+	return str, nil
 }
 
 func sessionKeyPairs(secret string) (authKey, encryptKey []byte, err error) {

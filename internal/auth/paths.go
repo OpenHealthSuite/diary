@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-
-	"github.com/gin-gonic/gin"
 )
 
 var exemptPaths = []string{
@@ -26,13 +24,13 @@ func isExempt(path string) bool {
 	return false
 }
 
-func loginRedirect(ctx *gin.Context) {
-	target := ctx.Request.URL.RequestURI()
+func loginRedirect(w http.ResponseWriter, r *http.Request) {
+	target := r.URL.RequestURI()
 	if isSafeRedirect(target) {
-		ctx.Redirect(http.StatusSeeOther, "/auth/login?redirect="+url.QueryEscape(target))
+		http.Redirect(w, r, "/auth/login?redirect="+url.QueryEscape(target), http.StatusSeeOther)
 		return
 	}
-	ctx.Redirect(http.StatusSeeOther, "/auth/login")
+	http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 }
 
 // Only app page routes may be used as post-login redirect targets, so that a
