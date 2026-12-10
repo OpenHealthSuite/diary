@@ -3,8 +3,8 @@ package api
 import (
 	"encoding/csv"
 	"encoding/json"
+	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/auth"
@@ -12,21 +12,21 @@ import (
 )
 
 // CreateFoodLog implements generated.ServerInterface.
-func (g *ApiState) CreateFoodLog(c *gin.Context) {
+func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
 	var req generated.CreateFoodLogEntry
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(400, generated.Error{Code: 400, Message: "Invalid request body"})
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "Invalid request body"})
 		return
 	}
 
-	uidptr, err := auth.GetUserId(c)
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
 
-	id, err := g.Storage.CreateFoodLogEntry(c, types.CreateFoodLogEntryParams{
+	id, err := g.Storage.CreateFoodLogEntry(r.Context(), types.CreateFoodLogEntryParams{
 		UserID:    userId,
 		Name:      req.Name,
 		Labels:    req.Labels,
@@ -35,61 +35,61 @@ func (g *ApiState) CreateFoodLog(c *gin.Context) {
 		Metrics:   req.Metrics,
 	})
 	if err != nil {
-		c.JSON(500, generated.Error{Code: 500, Message: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return
 	}
 
-	c.String(200, id.String())
+	writeText(w, http.StatusOK, id.String())
 }
 
 // DeleteFoodLog implements generated.ServerInterface.
-func (g *ApiState) DeleteFoodLog(c *gin.Context, itemId string) {
-	uidptr, err := auth.GetUserId(c)
+func (g *ApiState) DeleteFoodLog(w http.ResponseWriter, r *http.Request, itemId string) {
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
 
 	id, err := uuid.Parse(itemId)
 	if err != nil {
-		c.JSON(400, generated.Error{Code: 400, Message: "Invalid itemId"})
+		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "Invalid itemId"})
 		return
 	}
 
 	// Delete entry
-	err = g.Storage.DeleteFoodLogEntry(c, struct {
+	err = g.Storage.DeleteFoodLogEntry(r.Context(), struct {
 		UserID string
 		ID     uuid.UUID
 	}{UserID: userId, ID: id})
 	if err != nil {
-		c.JSON(404, generated.Error{Code: 404, Message: "Food log entry not found"})
+		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: "Food log entry not found"})
 		return
 	}
-	c.Status(204)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // ExportFoodLogs implements generated.ServerInterface.
-func (g *ApiState) ExportFoodLogs(c *gin.Context) {
-	uidptr, err := auth.GetUserId(c)
+func (g *ApiState) ExportFoodLogs(w http.ResponseWriter, r *http.Request) {
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
 
 	// Get all entries
-	entries, err := g.Storage.ExportFoodLogEntries(c, userId)
+	entries, err := g.Storage.ExportFoodLogEntries(r.Context(), userId)
 	if err != nil {
-		c.JSON(500, generated.Error{Code: 500, Message: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return
 	}
 
 	// Write CSV response
-	c.Header("Content-Disposition", "attachment; filename=food_logs.csv")
-	c.Header("Content-Type", "text/csv")
+	w.Header().Set("Content-Disposition", "attachment; filename=food_logs.csv")
+	w.Header().Set("Content-Type", "text/csv")
 
-	writer := csv.NewWriter(c.Writer)
+	writer := csv.NewWriter(w)
 	defer writer.Flush()
 
 	// Write header
@@ -112,10 +112,10 @@ func (g *ApiState) ExportFoodLogs(c *gin.Context) {
 }
 
 // GetFoodLog implements generated.ServerInterface.
-func (g *ApiState) GetFoodLog(c *gin.Context, itemId string) {
-	uidptr, err := auth.GetUserId(c)
+func (g *ApiState) GetFoodLog(w http.ResponseWriter, r *http.Request, itemId string) {
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
@@ -123,16 +123,16 @@ func (g *ApiState) GetFoodLog(c *gin.Context, itemId string) {
 	// Parse UUID
 	id, err := uuid.Parse(itemId)
 	if err != nil {
-		c.JSON(400, generated.Error{Code: 400, Message: "Invalid itemId"})
+		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "Invalid itemId"})
 		return
 	}
 
-	entry, err := g.Storage.GetFoodLogEntry(c, struct {
+	entry, err := g.Storage.GetFoodLogEntry(r.Context(), struct {
 		UserID string
 		ID     uuid.UUID
 	}{UserID: userId, ID: id})
 	if err != nil {
-		c.JSON(404, generated.Error{Code: 404, Message: "Food log entry not found"})
+		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: "Food log entry not found"})
 		return
 	}
 
@@ -146,44 +146,44 @@ func (g *ApiState) GetFoodLog(c *gin.Context, itemId string) {
 		},
 		Metrics: entry.Metrics,
 	}
-	c.JSON(200, resp)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // PurgeFoodLogs implements generated.ServerInterface.
-func (g *ApiState) PurgeFoodLogs(c *gin.Context) {
-	uidptr, err := auth.GetUserId(c)
+func (g *ApiState) PurgeFoodLogs(w http.ResponseWriter, r *http.Request) {
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
 
 	// Delete all entries
-	err = g.Storage.PurgeFoodLogEntries(c, userId)
+	err = g.Storage.PurgeFoodLogEntries(r.Context(), userId)
 	if err != nil {
-		c.JSON(500, generated.Error{Code: 500, Message: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return
 	}
-	c.Status(204)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // QueryFoodLogs implements generated.ServerInterface.
-func (g *ApiState) QueryFoodLogs(c *gin.Context, params generated.QueryFoodLogsParams) {
-	uidptr, err := auth.GetUserId(c)
+func (g *ApiState) QueryFoodLogs(w http.ResponseWriter, r *http.Request, params generated.QueryFoodLogsParams) {
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
 
 	// Query entries
-	entries, err := g.Storage.QueryFoodLogEntries(c, types.QueryFoodLogEntriesParams{
+	entries, err := g.Storage.QueryFoodLogEntries(r.Context(), types.QueryFoodLogEntriesParams{
 		UserID:    userId,
 		TimeStart: params.StartDate,
 		TimeEnd:   params.EndDate,
 	})
 	if err != nil {
-		c.JSON(500, generated.Error{Code: 500, Message: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return
 	}
 
@@ -201,37 +201,37 @@ func (g *ApiState) QueryFoodLogs(c *gin.Context, params generated.QueryFoodLogsP
 			Metrics: e.Metrics,
 		})
 	}
-	c.JSON(200, resp)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // UpdateFoodLog implements generated.ServerInterface.
-func (g *ApiState) UpdateFoodLog(c *gin.Context, itemId string) {
-	uidptr, err := auth.GetUserId(c)
+func (g *ApiState) UpdateFoodLog(w http.ResponseWriter, r *http.Request, itemId string) {
+	uidptr, err := auth.GetUserId(r)
 	if err != nil {
-		c.JSON(403, generated.Error{Code: 403, Message: "Missing user identification"})
+		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
 		return
 	}
 	userId := *uidptr
 
 	var req generated.EditFoodLogEntry
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(400, generated.Error{Code: 400, Message: "Invalid request body"})
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "Invalid request body"})
 		return
 	}
 
 	id, err := uuid.Parse(itemId)
 	if err != nil {
-		c.JSON(400, generated.Error{Code: 400, Message: "Invalid itemId"})
+		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "Invalid itemId"})
 		return
 	}
 
 	// Fetch existing entry
-	entry, err := g.Storage.GetFoodLogEntry(c, struct {
+	entry, err := g.Storage.GetFoodLogEntry(r.Context(), struct {
 		UserID string
 		ID     uuid.UUID
 	}{UserID: userId, ID: id})
 	if err != nil {
-		c.JSON(404, generated.Error{Code: 404, Message: "Food log entry not found"})
+		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: "Food log entry not found"})
 		return
 	}
 
@@ -257,7 +257,7 @@ func (g *ApiState) UpdateFoodLog(c *gin.Context, itemId string) {
 	}
 
 	// Update entry
-	err = g.Storage.UpdateFoodLogEntry(c, types.UpdateFoodLogEntryParams{
+	err = g.Storage.UpdateFoodLogEntry(r.Context(), types.UpdateFoodLogEntryParams{
 		UserID:    userId,
 		ID:        id,
 		Name:      name,
@@ -267,7 +267,7 @@ func (g *ApiState) UpdateFoodLog(c *gin.Context, itemId string) {
 		Metrics:   metrics,
 	})
 	if err != nil {
-		c.JSON(500, generated.Error{Code: 500, Message: err.Error()})
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return
 	}
 
@@ -281,5 +281,5 @@ func (g *ApiState) UpdateFoodLog(c *gin.Context, itemId string) {
 		},
 		Metrics: metrics,
 	}
-	c.JSON(200, resp)
+	writeJSON(w, http.StatusOK, resp)
 }

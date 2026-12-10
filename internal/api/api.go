@@ -1,7 +1,9 @@
 package api
 
 import (
-	"github.com/gin-gonic/gin"
+	"encoding/json"
+	"net/http"
+
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
@@ -30,7 +32,7 @@ func Setup(
 	storage strgtyp.Storage,
 	metrics metrics.MetricsProvider,
 	foodLogs foodlogs.FoodLogService,
-	r *gin.Engine,
+	mux *http.ServeMux,
 ) error {
 	sts := &ApiState{
 		Config:   config,
@@ -38,17 +40,42 @@ func Setup(
 		FoodLogs: foodLogs,
 		Metrics:  metrics,
 	}
-	generated.RegisterHandlers(r, sts.AsGeneratedInterface())
+	generated.HandlerWithOptions(sts.AsGeneratedInterface(), generated.StdHTTPServerOptions{
+		BaseRouter:       mux,
+		ErrorHandlerFunc: apiErrorHandler,
+	})
 	return nil
 }
 
+// apiErrorHandler keeps the JSON error shape the generated gin server used
+// for path/query parameter binding errors.
+func apiErrorHandler(w http.ResponseWriter, r *http.Request, err error) {
+	body, _ := json.Marshal(map[string]string{"msg": err.Error()})
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusBadRequest)
+	w.Write(body)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	body, _ := json.Marshal(v)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	w.Write(body)
+}
+
+func writeText(w http.ResponseWriter, status int, s string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(status)
+	w.Write([]byte(s))
+}
+
 // TestEndpoint implements generated.ServerInterface.
-func (g *ApiState) TestEndpoint(c *gin.Context) {
-	_, err := g.Storage.GetTestData(c)
+func (g *ApiState) TestEndpoint(w http.ResponseWriter, r *http.Request) {
+	_, err := g.Storage.GetTestData(r.Context())
 	if err != nil {
 		log.Error().Err(err).Msg("error pinging database")
-		c.String(500, "KO")
+		writeText(w, http.StatusInternalServerError, "KO")
 		return
 	}
-	c.String(200, "OK")
+	writeText(w, http.StatusOK, "OK")
 }
