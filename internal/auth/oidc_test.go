@@ -430,7 +430,7 @@ func Test_Oidc_ApiGets401(t *testing.T) {
 	server := httptest.NewServer(r)
 	defer server.Close()
 
-	resp, err := http.Get(server.URL + "/api/logs")
+	resp, err := http.Get(server.URL + "/logs")
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode, readBody(t, resp))
 }

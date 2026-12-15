@@ -2,12 +2,14 @@ package api
 
 import (
 	"encoding/json"
+	"html/template"
 	"net/http"
 
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
+	"github.com/openhealthsuite/diary/internal/templates"
 	"github.com/rs/zerolog/log"
 
 	strgtyp "github.com/openhealthsuite/diary/internal/storage/types"
@@ -21,6 +23,7 @@ type ApiState struct {
 	Storage  strgtyp.Storage
 	Metrics  metrics.MetricsProvider
 	FoodLogs foodlogs.FoodLogService
+	tmpl     *template.Template
 }
 
 func (srvst *ApiState) AsGeneratedInterface() generated.ServerInterface {
@@ -40,6 +43,13 @@ func Setup(
 		FoodLogs: foodLogs,
 		Metrics:  metrics,
 	}
+
+	tmpl, err := templates.LoadTemplates()
+	if err != nil {
+		return err
+	}
+	sts.tmpl = tmpl
+
 	generated.HandlerWithOptions(sts.AsGeneratedInterface(), generated.StdHTTPServerOptions{
 		BaseRouter:       mux,
 		ErrorHandlerFunc: apiErrorHandler,

@@ -91,7 +91,7 @@ async function executeBulkUpload() {
   for (const log of logs) {
     try {
       const method = log.id ? 'PUT' : 'POST';
-      const url = log.id ? `/api/logs/${log.id}` : '/api/logs';
+      const url = log.id ? `/logs/${log.id}` : '/logs';
 
       const response = await fetch(url, {
         method: method,
@@ -102,7 +102,7 @@ async function executeBulkUpload() {
       if (response.ok) {
         uploaded++;
       } else if (response.status == 404) {
-        const response = await fetch('/api/logs', {
+        const response = await fetch('/logs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(log)

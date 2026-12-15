@@ -8,6 +8,7 @@ import (
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
 	strgtyp "github.com/openhealthsuite/diary/internal/storage/types"
+	"github.com/openhealthsuite/diary/internal/templates"
 	"github.com/rs/zerolog/log"
 )
 
@@ -34,28 +35,16 @@ func Setup(
 		Metrics:  metrics,
 	}
 
-	err := sts.setupTemplateRendering()
+	tmpl, err := templates.LoadTemplates()
 	if err != nil {
 		return err
 	}
+	sts.tmpl = tmpl
 
 	sts.registerStatic(mux)
 
 	sts.registerRoutes(mux)
 
-	return nil
-}
-
-func (sts *PagesState) setupTemplateRendering() error {
-	tmpldr := "web/template"
-	if sts.Config.TemplateDirectory != "" {
-		tmpldr = sts.Config.TemplateDirectory
-	}
-	tmpl, err := loadTemplates(tmpldr)
-	if err != nil {
-		return err
-	}
-	sts.tmpl = tmpl
 	return nil
 }
 
@@ -99,11 +88,9 @@ func (sts *PagesState) registerRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /config", sts.handleConfig)
 
-	mux.HandleFunc("GET /logs", sts.handleLogs)
 	mux.HandleFunc("GET /logs/new", sts.handleNewLogForm)
 	mux.HandleFunc("GET /logs/{id}", sts.handleEditLogForm)
 
-	mux.HandleFunc("POST /logs", sts.handleCreateLog)
 	mux.HandleFunc("PUT /logs/{id}", sts.handleUpdateLog)
 	mux.HandleFunc("DELETE /logs/{id}", sts.handleDeleteLog)
 

@@ -65,7 +65,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         "500":
           $ref: '#/components/responses/UnexpectedError'
-  /api/logs:
+  /logs:
     post:
       summary: Create food log entry
       operationId: createFoodLog
@@ -77,11 +77,17 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateFoodLogEntry'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateFoodLogEntry'
       responses:
         "200":
           description: Food log created
-          content:
+          contehdrsnt:
             text/plain:
+              schema:
+                type: string
+            text/html:
               schema:
                 type: string
         "400":
@@ -96,13 +102,16 @@ paths:
       parameters:
         - name: startDate
           in: query
-          required: true
           schema:
             type: string
             format: date-time
         - name: endDate
           in: query
-          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: date
+          in: query
           schema:
             type: string
             format: date-time
@@ -115,8 +124,11 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/FoodLogEntry'
+            text/html:
+              schema:
+                type: string
         "400":
-          description: Invalid startDate or endDate
+          description: Invalid startDate and endDate or date
         "500":
           $ref: '#/components/responses/UnexpectedError'
     delete:

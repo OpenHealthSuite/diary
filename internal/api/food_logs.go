@@ -11,37 +11,6 @@ import (
 	"github.com/openhealthsuite/diary/internal/storage/types"
 )
 
-// CreateFoodLog implements generated.ServerInterface.
-func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
-	var req generated.CreateFoodLogEntry
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "Invalid request body"})
-		return
-	}
-
-	uidptr, err := auth.GetUserId(r)
-	if err != nil {
-		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
-		return
-	}
-	userId := *uidptr
-
-	id, err := g.Storage.CreateFoodLogEntry(r.Context(), types.CreateFoodLogEntryParams{
-		UserID:    userId,
-		Name:      req.Name,
-		Labels:    req.Labels,
-		TimeStart: req.Time.Start,
-		TimeEnd:   req.Time.End,
-		Metrics:   req.Metrics,
-	})
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
-		return
-	}
-
-	writeText(w, http.StatusOK, id.String())
-}
-
 // DeleteFoodLog implements generated.ServerInterface.
 func (g *ApiState) DeleteFoodLog(w http.ResponseWriter, r *http.Request, itemId string) {
 	uidptr, err := auth.GetUserId(r)
@@ -165,43 +134,6 @@ func (g *ApiState) PurgeFoodLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// QueryFoodLogs implements generated.ServerInterface.
-func (g *ApiState) QueryFoodLogs(w http.ResponseWriter, r *http.Request, params generated.QueryFoodLogsParams) {
-	uidptr, err := auth.GetUserId(r)
-	if err != nil {
-		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
-		return
-	}
-	userId := *uidptr
-
-	// Query entries
-	entries, err := g.Storage.QueryFoodLogEntries(r.Context(), types.QueryFoodLogEntriesParams{
-		UserID:    userId,
-		TimeStart: params.StartDate,
-		TimeEnd:   params.EndDate,
-	})
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
-		return
-	}
-
-	// Compose response
-	resp := make([]generated.FoodLogEntry, 0, len(entries))
-	for _, e := range entries {
-		resp = append(resp, generated.FoodLogEntry{
-			Id:     e.ID.String(),
-			Name:   e.Name,
-			Labels: e.Labels,
-			Time: generated.TimeRange{
-				Start: e.TimeStart,
-				End:   e.TimeEnd,
-			},
-			Metrics: e.Metrics,
-		})
-	}
-	writeJSON(w, http.StatusOK, resp)
 }
 
 // UpdateFoodLog implements generated.ServerInterface.

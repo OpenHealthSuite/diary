@@ -81,18 +81,22 @@ type UnexpectedError = Error
 
 // QueryFoodLogsParams defines parameters for QueryFoodLogs.
 type QueryFoodLogsParams struct {
-	StartDate time.Time `form:"startDate" json:"startDate"`
-	EndDate   time.Time `form:"endDate" json:"endDate"`
+	StartDate *time.Time `form:"startDate,omitempty" json:"startDate,omitempty"`
+	EndDate   *time.Time `form:"endDate,omitempty" json:"endDate,omitempty"`
+	Date      *time.Time `form:"date,omitempty" json:"date,omitempty"`
 }
 
 // StoreUserConfigJSONRequestBody defines body for StoreUserConfig for application/json ContentType.
 type StoreUserConfigJSONRequestBody = ConfigurationValue
 
+// UpdateFoodLogJSONRequestBody defines body for UpdateFoodLog for application/json ContentType.
+type UpdateFoodLogJSONRequestBody = EditFoodLogEntry
+
 // CreateFoodLogJSONRequestBody defines body for CreateFoodLog for application/json ContentType.
 type CreateFoodLogJSONRequestBody = CreateFoodLogEntry
 
-// UpdateFoodLogJSONRequestBody defines body for UpdateFoodLog for application/json ContentType.
-type UpdateFoodLogJSONRequestBody = EditFoodLogEntry
+// CreateFoodLogFormdataRequestBody defines body for CreateFoodLog for application/x-www-form-urlencoded ContentType.
+type CreateFoodLogFormdataRequestBody = CreateFoodLogEntry
 
 // AsMetricsConfiguration returns the union data inside the ConfigurationValue as a MetricsConfiguration
 func (t ConfigurationValue) AsMetricsConfiguration() (MetricsConfiguration, error) {

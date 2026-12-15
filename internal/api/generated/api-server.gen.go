@@ -20,15 +20,6 @@ type ServerInterface interface {
 	// Store user configuration
 	// (POST /api/config/{configId})
 	StoreUserConfig(w http.ResponseWriter, r *http.Request, configId string)
-	// Purge all food logs for user
-	// (DELETE /api/logs)
-	PurgeFoodLogs(w http.ResponseWriter, r *http.Request)
-	// Query food logs
-	// (GET /api/logs)
-	QueryFoodLogs(w http.ResponseWriter, r *http.Request, params QueryFoodLogsParams)
-	// Create food log entry
-	// (POST /api/logs)
-	CreateFoodLog(w http.ResponseWriter, r *http.Request)
 	// Export all food logs for user
 	// (GET /api/logs/export)
 	ExportFoodLogs(w http.ResponseWriter, r *http.Request)
@@ -44,6 +35,15 @@ type ServerInterface interface {
 	// Test endpoint
 	// (GET /api/ping)
 	TestEndpoint(w http.ResponseWriter, r *http.Request)
+	// Purge all food logs for user
+	// (DELETE /logs)
+	PurgeFoodLogs(w http.ResponseWriter, r *http.Request)
+	// Query food logs
+	// (GET /logs)
+	QueryFoodLogs(w http.ResponseWriter, r *http.Request, params QueryFoodLogsParams)
+	// Create food log entry
+	// (POST /logs)
+	CreateFoodLog(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -96,83 +96,6 @@ func (siw *ServerInterfaceWrapper) StoreUserConfig(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StoreUserConfig(w, r, configId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PurgeFoodLogs operation middleware
-func (siw *ServerInterfaceWrapper) PurgeFoodLogs(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PurgeFoodLogs(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// QueryFoodLogs operation middleware
-func (siw *ServerInterfaceWrapper) QueryFoodLogs(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params QueryFoodLogsParams
-
-	// ------------- Required query parameter "startDate" -------------
-
-	if paramValue := r.URL.Query().Get("startDate"); paramValue != "" {
-
-	} else {
-		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "startDate"})
-		return
-	}
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "startDate", r.URL.Query(), &params.StartDate, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "startDate", Err: err})
-		return
-	}
-
-	// ------------- Required query parameter "endDate" -------------
-
-	if paramValue := r.URL.Query().Get("endDate"); paramValue != "" {
-
-	} else {
-		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "endDate"})
-		return
-	}
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "endDate", r.URL.Query(), &params.EndDate, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "endDate", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.QueryFoodLogs(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateFoodLog operation middleware
-func (siw *ServerInterfaceWrapper) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateFoodLog(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -276,6 +199,77 @@ func (siw *ServerInterfaceWrapper) TestEndpoint(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestEndpoint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeFoodLogs operation middleware
+func (siw *ServerInterfaceWrapper) PurgeFoodLogs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeFoodLogs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// QueryFoodLogs operation middleware
+func (siw *ServerInterfaceWrapper) QueryFoodLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params QueryFoodLogsParams
+
+	// ------------- Optional query parameter "startDate" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "startDate", r.URL.Query(), &params.StartDate, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "startDate", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "endDate" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "endDate", r.URL.Query(), &params.EndDate, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "endDate", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QueryFoodLogs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFoodLog operation middleware
+func (siw *ServerInterfaceWrapper) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFoodLog(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -407,14 +401,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc("GET "+options.BaseURL+"/api/config/{configId}", wrapper.GetUserConfig)
 	m.HandleFunc("POST "+options.BaseURL+"/api/config/{configId}", wrapper.StoreUserConfig)
-	m.HandleFunc("DELETE "+options.BaseURL+"/api/logs", wrapper.PurgeFoodLogs)
-	m.HandleFunc("GET "+options.BaseURL+"/api/logs", wrapper.QueryFoodLogs)
-	m.HandleFunc("POST "+options.BaseURL+"/api/logs", wrapper.CreateFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/api/logs/export", wrapper.ExportFoodLogs)
 	m.HandleFunc("DELETE "+options.BaseURL+"/api/logs/{itemId}", wrapper.DeleteFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/api/logs/{itemId}", wrapper.GetFoodLog)
 	m.HandleFunc("PUT "+options.BaseURL+"/api/logs/{itemId}", wrapper.UpdateFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/api/ping", wrapper.TestEndpoint)
+	m.HandleFunc("DELETE "+options.BaseURL+"/logs", wrapper.PurgeFoodLogs)
+	m.HandleFunc("GET "+options.BaseURL+"/logs", wrapper.QueryFoodLogs)
+	m.HandleFunc("POST "+options.BaseURL+"/logs", wrapper.CreateFoodLog)
 
 	return m
 }
