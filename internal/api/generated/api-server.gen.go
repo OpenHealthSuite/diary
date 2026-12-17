@@ -23,15 +23,6 @@ type ServerInterface interface {
 	// Export all food logs for user
 	// (GET /api/logs/export)
 	ExportFoodLogs(w http.ResponseWriter, r *http.Request)
-	// Delete food log entry
-	// (DELETE /api/logs/{itemId})
-	DeleteFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
-	// Get food log entry
-	// (GET /api/logs/{itemId})
-	GetFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
-	// Update food log entry
-	// (PUT /api/logs/{itemId})
-	UpdateFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
 	// Test endpoint
 	// (GET /api/ping)
 	TestEndpoint(w http.ResponseWriter, r *http.Request)
@@ -44,6 +35,15 @@ type ServerInterface interface {
 	// Create food log entry
 	// (POST /logs)
 	CreateFoodLog(w http.ResponseWriter, r *http.Request)
+	// Delete food log entry
+	// (DELETE /logs/{itemId})
+	DeleteFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
+	// Get food log entry
+	// (GET /logs/{itemId})
+	GetFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
+	// Update food log entry
+	// (PUT /logs/{itemId})
+	UpdateFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -110,81 +110,6 @@ func (siw *ServerInterfaceWrapper) ExportFoodLogs(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportFoodLogs(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteFoodLog operation middleware
-func (siw *ServerInterfaceWrapper) DeleteFoodLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteFoodLog(w, r, itemId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetFoodLog operation middleware
-func (siw *ServerInterfaceWrapper) GetFoodLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetFoodLog(w, r, itemId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateFoodLog operation middleware
-func (siw *ServerInterfaceWrapper) UpdateFoodLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateFoodLog(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -270,6 +195,81 @@ func (siw *ServerInterfaceWrapper) CreateFoodLog(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateFoodLog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFoodLog operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFoodLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFoodLog(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFoodLog operation middleware
+func (siw *ServerInterfaceWrapper) GetFoodLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFoodLog(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFoodLog operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFoodLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFoodLog(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -402,13 +402,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("GET "+options.BaseURL+"/api/config/{configId}", wrapper.GetUserConfig)
 	m.HandleFunc("POST "+options.BaseURL+"/api/config/{configId}", wrapper.StoreUserConfig)
 	m.HandleFunc("GET "+options.BaseURL+"/api/logs/export", wrapper.ExportFoodLogs)
-	m.HandleFunc("DELETE "+options.BaseURL+"/api/logs/{itemId}", wrapper.DeleteFoodLog)
-	m.HandleFunc("GET "+options.BaseURL+"/api/logs/{itemId}", wrapper.GetFoodLog)
-	m.HandleFunc("PUT "+options.BaseURL+"/api/logs/{itemId}", wrapper.UpdateFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/api/ping", wrapper.TestEndpoint)
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs", wrapper.PurgeFoodLogs)
 	m.HandleFunc("GET "+options.BaseURL+"/logs", wrapper.QueryFoodLogs)
 	m.HandleFunc("POST "+options.BaseURL+"/logs", wrapper.CreateFoodLog)
+	m.HandleFunc("DELETE "+options.BaseURL+"/logs/{itemId}", wrapper.DeleteFoodLog)
+	m.HandleFunc("GET "+options.BaseURL+"/logs/{itemId}", wrapper.GetFoodLog)
+	m.HandleFunc("PUT "+options.BaseURL+"/logs/{itemId}", wrapper.UpdateFoodLog)
 
 	return m
 }

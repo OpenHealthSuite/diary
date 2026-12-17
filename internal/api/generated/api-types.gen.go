@@ -89,14 +89,14 @@ type QueryFoodLogsParams struct {
 // StoreUserConfigJSONRequestBody defines body for StoreUserConfig for application/json ContentType.
 type StoreUserConfigJSONRequestBody = ConfigurationValue
 
-// UpdateFoodLogJSONRequestBody defines body for UpdateFoodLog for application/json ContentType.
-type UpdateFoodLogJSONRequestBody = EditFoodLogEntry
-
 // CreateFoodLogJSONRequestBody defines body for CreateFoodLog for application/json ContentType.
 type CreateFoodLogJSONRequestBody = CreateFoodLogEntry
 
 // CreateFoodLogFormdataRequestBody defines body for CreateFoodLog for application/x-www-form-urlencoded ContentType.
 type CreateFoodLogFormdataRequestBody = CreateFoodLogEntry
+
+// UpdateFoodLogJSONRequestBody defines body for UpdateFoodLog for application/json ContentType.
+type UpdateFoodLogJSONRequestBody = EditFoodLogEntry
 
 // AsMetricsConfiguration returns the union data inside the ConfigurationValue as a MetricsConfiguration
 func (t ConfigurationValue) AsMetricsConfiguration() (MetricsConfiguration, error) {

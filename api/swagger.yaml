@@ -157,7 +157,7 @@ paths:
                 format: binary
         "500":
           $ref: '#/components/responses/UnexpectedError'
-  /api/logs/{itemId}:
+  /logs/{itemId}:
     get:
       summary: Get food log entry
       operationId: getFoodLog
