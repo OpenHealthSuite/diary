@@ -44,6 +44,9 @@ type ServerInterface interface {
 	// Export all food logs for user
 	// (GET /logs/export)
 	ExportFoodLogs(w http.ResponseWriter, r *http.Request)
+	// View new log form
+	// (GET /logs/new)
+	ViewNewLog(w http.ResponseWriter, r *http.Request, params ViewNewLogParams)
 	// Delete food log entry
 	// (DELETE /logs/{itemId})
 	DeleteFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
@@ -343,6 +346,33 @@ func (siw *ServerInterfaceWrapper) ExportFoodLogs(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ViewNewLog operation middleware
+func (siw *ServerInterfaceWrapper) ViewNewLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ViewNewLogParams
+
+	// ------------- Optional query parameter "ts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ts", r.URL.Query(), &params.Ts, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ts", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ViewNewLog(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteFoodLog operation middleware
 func (siw *ServerInterfaceWrapper) DeleteFoodLog(w http.ResponseWriter, r *http.Request) {
 
@@ -562,6 +592,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("GET "+options.BaseURL+"/logs", wrapper.QueryFoodLogs)
 	m.HandleFunc("POST "+options.BaseURL+"/logs", wrapper.CreateFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/logs/export", wrapper.ExportFoodLogs)
+	m.HandleFunc("GET "+options.BaseURL+"/logs/new", wrapper.ViewNewLog)
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs/{itemId}", wrapper.DeleteFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/logs/{itemId}", wrapper.GetFoodLog)
 	m.HandleFunc("PUT "+options.BaseURL+"/logs/{itemId}", wrapper.UpdateFoodLog)

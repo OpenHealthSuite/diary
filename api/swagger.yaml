@@ -246,6 +246,27 @@ paths:
           description: Food logs purged
         "500":
           $ref: '#/components/responses/UnexpectedError'
+  /logs/new:
+    get:
+      summary: View new log form
+      operationId: viewNewLog
+      tags:
+        - foodlog
+      parameters:
+        - name: ts
+          in: query
+          description: Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable
+          schema:
+            type: string
+      responses:
+        "200":
+          description: New log form page
+          content:
+            text/html:
+              schema:
+                type: string
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
   /logs/{itemId}:
     get:
       summary: Get food log entry

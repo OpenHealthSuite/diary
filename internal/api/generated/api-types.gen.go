@@ -139,6 +139,12 @@ type QueryFoodLogsParams struct {
 	Date      *time.Time `form:"date,omitempty" json:"date,omitempty"`
 }
 
+// ViewNewLogParams defines parameters for ViewNewLog.
+type ViewNewLogParams struct {
+	// Ts Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable
+	Ts *string `form:"ts,omitempty" json:"ts,omitempty"`
+}
+
 // CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
 type CreateConfigItemFormdataRequestBody = NewMetricForm
 

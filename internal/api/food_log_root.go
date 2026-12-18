@@ -205,3 +205,48 @@ func (sts *ApiState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
 		Date: &startTime,
 	})
 }
+
+// ViewNewLog implements generated.ServerInterface.
+func (srvst *ApiState) ViewNewLog(w http.ResponseWriter, r *http.Request, params generated.ViewNewLogParams) {
+	date := parseDateTimeParam(r, "ts", time.Now())
+	user_id, err := auth.GetUserId(r)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	logs, err := srvst.FoodLogs.GetLogsForDate(r.Context(), *user_id, date)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	metrics, err := srvst.Metrics.GetUserMetrics(r.Context(), *user_id)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	date = time.Date(date.Year(), date.Month(), date.Day(), date.Hour(), date.Minute(), 0, 0, time.UTC)
+
+	topMetric := srvst.Metrics.GetTopMetric(*metrics)
+	data := map[string]any{
+		"CurrentPath":    "/logs",
+		"CurrentDay":     date.Format("2006-01-02"),
+		"PrevDay":        date.AddDate(0, 0, -1).Format("2006-01-02"),
+		"NextDay":        date.AddDate(0, 0, 1).Format("2006-01-02"),
+		"Logs":           logs,
+		"Metrics":        *metrics,
+		"TopMetric":      topMetric,
+		"TopMetricTotal": totalTopMetrics(topMetric, logs),
+		"LogFormModal": map[string]any{
+			"IsEdit":     false,
+			"Log":        nil,
+			"LogDate":    date.Format("2006-01-02"),
+			"LogTime":    date.Format("15:04"),
+			"Metrics":    metrics,
+			"Duration":   1,
+			"CurrentDay": r.URL.Query().Get("date"),
+		},
+	}
+
+	srvst.renderHTML(w, "pages/home", data)
+}
