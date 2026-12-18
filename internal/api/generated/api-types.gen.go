@@ -79,6 +79,11 @@ type TimeRange struct {
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
 
+// ViewConfigParams defines parameters for ViewConfig.
+type ViewConfigParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
 // QueryFoodLogsParams defines parameters for QueryFoodLogs.
 type QueryFoodLogsParams struct {
 	StartDate *time.Time `form:"startDate,omitempty" json:"startDate,omitempty"`

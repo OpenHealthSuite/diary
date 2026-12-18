@@ -86,8 +86,6 @@ func (sts *PagesState) registerRoutes(mux *http.ServeMux) {
 		}
 		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
-	mux.HandleFunc("GET /config", sts.handleConfig)
-
 	mux.HandleFunc("GET /logs/new", sts.handleNewLogForm)
 
 	mux.HandleFunc("POST /config/metrics", sts.handleSaveMetrics)

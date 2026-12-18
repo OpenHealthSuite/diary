@@ -65,6 +65,26 @@ paths:
           $ref: '#/components/responses/NotFound'
         "500":
           $ref: '#/components/responses/UnexpectedError'
+  /config:
+    get:
+      summary: View configuration page
+      operationId: viewConfig
+      tags:
+        - configuration
+      parameters:
+        - name: tutorial
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Configuration page
+          content:
+            text/html:
+              schema:
+                type: string
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
   /logs:
     post:
       summary: Create food log entry
@@ -83,7 +103,7 @@ paths:
       responses:
         "200":
           description: Food log created
-          contehdrsnt:
+          content:
             text/plain:
               schema:
                 type: string

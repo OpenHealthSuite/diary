@@ -23,6 +23,9 @@ type ServerInterface interface {
 	// Test endpoint
 	// (GET /api/ping)
 	TestEndpoint(w http.ResponseWriter, r *http.Request)
+	// View configuration page
+	// (GET /config)
+	ViewConfig(w http.ResponseWriter, r *http.Request, params ViewConfigParams)
 	// Purge all food logs for user
 	// (DELETE /logs)
 	PurgeFoodLogs(w http.ResponseWriter, r *http.Request)
@@ -113,6 +116,33 @@ func (siw *ServerInterfaceWrapper) TestEndpoint(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestEndpoint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ViewConfig operation middleware
+func (siw *ServerInterfaceWrapper) ViewConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ViewConfigParams
+
+	// ------------- Optional query parameter "tutorial" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tutorial", r.URL.Query(), &params.Tutorial, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tutorial", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ViewConfig(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -419,6 +449,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("GET "+options.BaseURL+"/api/config/{configId}", wrapper.GetUserConfig)
 	m.HandleFunc("POST "+options.BaseURL+"/api/config/{configId}", wrapper.StoreUserConfig)
 	m.HandleFunc("GET "+options.BaseURL+"/api/ping", wrapper.TestEndpoint)
+	m.HandleFunc("GET "+options.BaseURL+"/config", wrapper.ViewConfig)
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs", wrapper.PurgeFoodLogs)
 	m.HandleFunc("GET "+options.BaseURL+"/logs", wrapper.QueryFoodLogs)
 	m.HandleFunc("POST "+options.BaseURL+"/logs", wrapper.CreateFoodLog)
