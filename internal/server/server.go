@@ -13,7 +13,6 @@ import (
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
-	"github.com/openhealthsuite/diary/internal/pages"
 	"github.com/openhealthsuite/diary/internal/storage"
 	strgtyp "github.com/openhealthsuite/diary/internal/storage/types"
 	"github.com/rs/zerolog/log"
@@ -70,13 +69,31 @@ func (sts *ServerState) setupHttpServer() error {
 
 	sts.auth.RegisterRoutes(mux)
 
-	err := pages.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
-
-	if err != nil {
-		return err
+	stscdir := "web/static"
+	// static
+	if sts.Config.StaticDirectory != "" {
+		stscdir = sts.Config.StaticDirectory
 	}
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, stscdir+"/favicon.ico")
+	})
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(stscdir))))
 
-	err = charts.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
+	// fallback
+	// A bare "/" pattern also catches unknown paths (a method-restricted
+	// "GET /" would conflict with the "/static/" subtree pattern), so it
+	// reproduces gin's default 404 for anything that is not the root.
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte("404 page not found"))
+			return
+		}
+		http.Redirect(w, r, "/logs", http.StatusSeeOther)
+	})
+
+	err := charts.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
 	if err != nil {
 		return err
 	}
