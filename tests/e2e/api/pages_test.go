@@ -231,6 +231,51 @@ func Test_Pages_E2E(t *testing.T) {
 		assert.Equal(t, "/logs?date=2026-01-16", resp.Header.Get("HX-Redirect"))
 	})
 
+	t.Run("Edit log form :: PUT /logs/{id} answers HX-Redirect, not a 302", func(t *testing.T) {
+		// Create a log to edit.
+		resp := doReq(noRedirectClient, t, "POST", host+"/logs",
+			urlForm(map[string]string{
+				"name":            "Edit Me",
+				"date":            "2026-01-17",
+				"time":            "09:00",
+				"duration":        "10",
+				"metric_calories": "500",
+			}),
+			map[string]string{"content-type": "application/x-www-form-urlencoded"})
+		defer resp.Body.Close()
+		require.Equal(t, 200, resp.StatusCode)
+
+		entries := queryDay(t, host, "2026-01-17")
+		require.Len(t, entries, 1)
+		logID := entries[0]["id"].(string)
+
+		resp = doReq(noRedirectClient, t, "PUT", host+"/logs/"+logID,
+			urlForm(map[string]string{
+				"name":            "Edited",
+				"date":            "2026-01-17",
+				"time":            "09:30",
+				"duration":        "20",
+				"metric_calories": "500",
+			}),
+			map[string]string{"content-type": "application/x-www-form-urlencoded"})
+		resp.Body.Close()
+		assert.Equal(t, 200, resp.StatusCode)
+		assert.Empty(t, resp.Header.Get("Location"))
+		assert.Equal(t, "/logs?date=2026-01-17", resp.Header.Get("HX-Redirect"))
+
+		entries = queryDay(t, host, "2026-01-17")
+		require.Len(t, entries, 1)
+		assert.Equal(t, "Edited", entries[0]["name"])
+
+		// The delete button uses the same contract.
+		resp = doReq(noRedirectClient, t, "DELETE", host+"/logs/"+logID, nil, nil)
+		defer resp.Body.Close()
+		assert.Equal(t, 200, resp.StatusCode)
+		assert.Empty(t, resp.Header.Get("Location"))
+		assert.Equal(t, "/logs?date=2026-01-17", resp.Header.Get("HX-Redirect"))
+		assert.Empty(t, queryDay(t, host, "2026-01-17"))
+	})
+
 	t.Run("Purge and fallback :: DELETE /logs empties the user, bare / redirects", func(t *testing.T) {
 		resp := doReq(noRedirectClient, t, "DELETE", host+"/logs", nil, nil)
 		assert.Equal(t, 204, resp.StatusCode)

@@ -280,11 +280,8 @@ func (sts *ApiState) handleUpdateLog(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 
-	r.URL.RawQuery = "date=" + dateStr
-
 	w.Header().Set("HX-Redirect", "/logs?date="+dateStr)
-	w.Header().Set("Location", "/logs?date="+dateStr)
-	w.WriteHeader(http.StatusFound)
+	w.WriteHeader(http.StatusOK)
 }
 
 func (sts *ApiState) handleDeleteLog(w http.ResponseWriter, r *http.Request, userId string, id uuid.UUID) {
@@ -303,11 +300,6 @@ func (sts *ApiState) handleDeleteLog(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 
-	if entry.ID != uuid.Nil {
-		r.URL.RawQuery = "date=" + entry.TimeStart.Format("2006-01-02")
-	}
-
 	w.Header().Set("HX-Redirect", "/logs?date="+entry.TimeStart.Format("2006-01-02"))
-	w.Header().Set("Location", "/logs?date="+entry.TimeStart.Format("2006-01-02"))
-	w.WriteHeader(http.StatusFound)
+	w.WriteHeader(http.StatusOK)
 }
