@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/server"
+	"github.com/openhealthsuite/diary/pkg/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -34,6 +36,15 @@ func startServer(t *testing.T, port int, userId string, sqliteFile string) {
 	t.Cleanup(func() {
 		(*quit) <- os.Interrupt
 	})
+}
+
+func hdr_addr(hdrs map[string]string) func(ctx context.Context, req *http.Request) error {
+	return func(ctx context.Context, req *http.Request) error {
+		for k, v := range hdrs {
+			req.Header.Set(k, v)
+		}
+		return nil
+	}
 }
 
 func Test_CRUD_Logs(xt *testing.T) {
@@ -95,10 +106,13 @@ func Test_CRUD_Logs(xt *testing.T) {
 
 		hc := http.Client{}
 
-		resp := doReq(&hc, t, "GET", target_host+"/api/logs"+random_id, nil, hdrs)
-		defer resp.Body.Close()
+		clnt, err := client.NewClientWithResponses(target_host, client.WithHTTPClient(&hc))
+		require.NoError(t, err)
 
-		assert.Equal(t, 404, resp.StatusCode)
+		log, err := clnt.GetFoodLogWithResponse(t.Context(), random_id, hdr_addr(hdrs))
+		require.NoError(t, err)
+
+		assert.Equal(t, 404, log.StatusCode())
 
 		date := time.Now()
 		endDate := date.Add(5 * time.Minute)
@@ -114,7 +128,7 @@ func Test_CRUD_Logs(xt *testing.T) {
 				"calories": 500,
 			},
 		}
-		resp = doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, created_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
+		resp := doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, created_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
