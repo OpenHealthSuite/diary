@@ -10,6 +10,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ViewConfigParamsModal.
+const (
+	Purge  ViewConfigParamsModal = "purge"
+	Upload ViewConfigParamsModal = "upload"
+)
+
+// Valid indicates whether the value is a known member of the ViewConfigParamsModal enum.
+func (e ViewConfigParamsModal) Valid() bool {
+	switch e {
+	case Purge:
+		return true
+	case Upload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Configuration defines model for Configuration.
 type Configuration struct {
 	Id    string             `json:"id"`
@@ -62,8 +80,19 @@ type MetricConfigItem struct {
 	Priority int    `json:"priority"`
 }
 
+// MetricLabelForm defines model for MetricLabelForm.
+type MetricLabelForm struct {
+	Key   *string `json:"key,omitempty"`
+	Label *string `json:"label,omitempty"`
+}
+
 // MetricsConfiguration Mapping of metric keys to metric configuration
 type MetricsConfiguration map[string]MetricConfigItem
+
+// NewMetricForm defines model for NewMetricForm.
+type NewMetricForm struct {
+	NewMetric *string `json:"new_metric,omitempty"`
+}
 
 // SummaryConfiguration defines model for SummaryConfiguration.
 type SummaryConfiguration struct {
@@ -79,17 +108,63 @@ type TimeRange struct {
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
 
+// ViewConfigParams defines parameters for ViewConfig.
+type ViewConfigParams struct {
+	Tutorial *string                `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+	Modal    *ViewConfigParamsModal `form:"modal,omitempty" json:"modal,omitempty"`
+}
+
+// ViewConfigParamsModal defines parameters for ViewConfig.
+type ViewConfigParamsModal string
+
+// CreateConfigItemParams defines parameters for CreateConfigItem.
+type CreateConfigItemParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
+// StoreUserConfigParams defines parameters for StoreUserConfig.
+type StoreUserConfigParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
+// DeleteConfigItemParams defines parameters for DeleteConfigItem.
+type DeleteConfigItemParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
 // QueryFoodLogsParams defines parameters for QueryFoodLogs.
 type QueryFoodLogsParams struct {
-	StartDate time.Time `form:"startDate" json:"startDate"`
-	EndDate   time.Time `form:"endDate" json:"endDate"`
+	StartDate *time.Time `form:"startDate,omitempty" json:"startDate,omitempty"`
+	EndDate   *time.Time `form:"endDate,omitempty" json:"endDate,omitempty"`
+	Date      *time.Time `form:"date,omitempty" json:"date,omitempty"`
 }
+
+// CreateFoodLogParams defines parameters for CreateFoodLog.
+type CreateFoodLogParams struct {
+	// Tutorial Set to true for the tutorial log flow, which redirects between tutorial steps instead of the htmx log-page flow
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
+// ViewNewLogParams defines parameters for ViewNewLog.
+type ViewNewLogParams struct {
+	// Ts Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable
+	Ts *string `form:"ts,omitempty" json:"ts,omitempty"`
+}
+
+// CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
+type CreateConfigItemFormdataRequestBody = NewMetricForm
 
 // StoreUserConfigJSONRequestBody defines body for StoreUserConfig for application/json ContentType.
 type StoreUserConfigJSONRequestBody = ConfigurationValue
 
+// StoreUserConfigFormdataRequestBody defines body for StoreUserConfig for application/x-www-form-urlencoded ContentType.
+type StoreUserConfigFormdataRequestBody = MetricLabelForm
+
 // CreateFoodLogJSONRequestBody defines body for CreateFoodLog for application/json ContentType.
 type CreateFoodLogJSONRequestBody = CreateFoodLogEntry
+
+// CreateFoodLogFormdataRequestBody defines body for CreateFoodLog for application/x-www-form-urlencoded ContentType.
+type CreateFoodLogFormdataRequestBody = CreateFoodLogEntry
 
 // UpdateFoodLogJSONRequestBody defines body for UpdateFoodLog for application/json ContentType.
 type UpdateFoodLogJSONRequestBody = EditFoodLogEntry

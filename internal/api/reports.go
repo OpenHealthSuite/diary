@@ -1,4 +1,4 @@
-package pages
+package api
 
 import (
 	"net/http"
@@ -7,18 +7,19 @@ import (
 	"github.com/openhealthsuite/diary/internal/auth"
 )
 
-func (sts *PagesState) handleReports(w http.ResponseWriter, r *http.Request) {
+// ViewReports implements [generated.ServerInterface].
+func (srvst *ApiState) ViewReports(w http.ResponseWriter, r *http.Request) {
 	user_id, err := auth.GetUserId(r)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
+	metrics, err := srvst.Metrics.GetUserMetrics(r.Context(), *user_id)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	topMetric := sts.Metrics.GetTopMetric(*metrics)
+	topMetric := srvst.Metrics.GetTopMetric(*metrics)
 
 	data := map[string]any{
 		"CurrentPath":   "/reports",
@@ -27,5 +28,5 @@ func (sts *PagesState) handleReports(w http.ResponseWriter, r *http.Request) {
 		"ThirtyDaysAgo": time.Now().Add((time.Hour * 24 * 29) * -1).Format("2006-01-02"),
 	}
 
-	sts.renderHTML(w, "pages/reports", data)
+	srvst.renderHTML(w, "pages/reports", data)
 }

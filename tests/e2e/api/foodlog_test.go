@@ -68,7 +68,7 @@ func Test_CRUD_Logs(xt *testing.T) {
 				"calories": 500,
 			},
 		}
-		resp := doReq(&hc, t, "POST", target_host+"/api/logs", toJsonBody(t, created_item), hdrs)
+		resp := doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, created_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
@@ -76,12 +76,12 @@ func Test_CRUD_Logs(xt *testing.T) {
 		fmt.Println(testItemId)
 		assert.Greater(t, len(testItemId), 0)
 
-		resp = doReq(&hc, t, "GET", target_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
 
-		resp = doReq(&hc, t, "GET", other_user_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "GET", other_user_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 404, resp.StatusCode)
@@ -114,7 +114,7 @@ func Test_CRUD_Logs(xt *testing.T) {
 				"calories": 500,
 			},
 		}
-		resp = doReq(&hc, t, "POST", target_host+"/api/logs", toJsonBody(t, created_item), hdrs)
+		resp = doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, created_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
@@ -122,7 +122,7 @@ func Test_CRUD_Logs(xt *testing.T) {
 		fmt.Println(testItemId)
 		assert.Greater(t, len(testItemId), 0)
 
-		resp = doReq(&hc, t, "GET", target_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
@@ -141,29 +141,29 @@ func Test_CRUD_Logs(xt *testing.T) {
 			},
 		}
 
-		resp = doReq(&hc, t, "PUT", target_host+"/api/logs/"+testItemId, toJsonBody(t, modified_item), hdrs)
+		resp = doReq(&hc, t, "PUT", target_host+"/logs/"+testItemId, toJsonBody(t, modified_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
 
-		resp = doReq(&hc, t, "GET", target_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
 		storedItem = decode[map[string]any](t, resp.Body)
 		assertSubset(t, modified_item, storedItem)
 
-		resp = doReq(&hc, t, "DELETE", target_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "DELETE", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 204, resp.StatusCode)
 
-		resp = doReq(&hc, t, "GET", target_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 404, resp.StatusCode)
 
-		resp = doReq(&hc, t, "DELETE", target_host+"/api/logs/"+testItemId, nil, hdrs)
+		resp = doReq(&hc, t, "DELETE", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 204, resp.StatusCode)
@@ -212,26 +212,26 @@ func Test_CRUD_Logs(xt *testing.T) {
 			},
 		}
 
-		resp := doReq(&hc, t, "POST", target_host+"/api/logs", toJsonBody(t, past_log), hdrs)
+		resp := doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, past_log), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
 		past_log_id := toString(t, resp.Body)
 
-		resp = doReq(&hc, t, "POST", target_host+"/api/logs", toJsonBody(t, center_log), hdrs)
+		resp = doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, center_log), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
 		center_log_id := toString(t, resp.Body)
 
-		resp = doReq(&hc, t, "POST", target_host+"/api/logs", toJsonBody(t, future_log), hdrs)
+		resp = doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, future_log), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 		defer resp.Body.Close()
 
 		assert.Equal(t, 200, resp.StatusCode)
 		future_log_id := toString(t, resp.Body)
 
 		queryLogs := func(start_date, end_date time.Time) []map[string]any {
-			resp := doReq(&hc, t, "GET", target_host+"/api/logs?startDate="+start_date.Format(time.RFC3339)+"&endDate="+end_date.Format(time.RFC3339), nil, hdrs)
+			resp := doReq(&hc, t, "GET", target_host+"/logs?startDate="+start_date.Format(time.RFC3339)+"&endDate="+end_date.Format(time.RFC3339), nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
 			defer resp.Body.Close()
 
 			assert.Equal(t, 200, resp.StatusCode)
@@ -286,6 +286,18 @@ func doReq(hc *http.Client, t *testing.T, method string, url string, body io.Rea
 	resp, err := hc.Do(req)
 	require.NoError(t, err)
 	return resp
+}
+
+func appendheader(cr map[string]string, ks ...string) map[string]string {
+	b := []string{}
+	for _, v := range ks {
+		b = append(b, v)
+		if len(b) == 2 {
+			cr[b[0]] = b[1]
+			b = []string{}
+		}
+	}
+	return cr
 }
 
 func toJsonBody(t *testing.T, obj interface{}) io.Reader {

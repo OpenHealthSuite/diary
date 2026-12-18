@@ -1,4 +1,4 @@
-package pages
+package api
 
 import (
 	"net/http"
@@ -6,18 +6,15 @@ import (
 
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
+	"github.com/rs/zerolog/log"
 )
 
-func parseDateParam(r *http.Request, param string, defaultVal time.Time) time.Time {
-	dateStr := r.URL.Query().Get(param)
-	if dateStr == "" {
-		return defaultVal
+func (sts *ApiState) renderHTML(w http.ResponseWriter, name string, data any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	if err := sts.tmpl.ExecuteTemplate(w, name, data); err != nil {
+		log.Error().Err(err).Str("template", name).Msg("template rendering failed")
 	}
-	parsed, err := time.Parse("2006-01-02", dateStr)
-	if err != nil {
-		return defaultVal
-	}
-	return parsed
 }
 
 func parseDateTimeParam(r *http.Request, param string, defaultVal time.Time) time.Time {

@@ -1,24 +1,29 @@
-package pages
+package templates
 
 import (
+	"embed"
 	"fmt"
 	"html/template"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"reflect"
 	"strings"
 	"time"
 )
 
-func loadTemplates(templatesDir string) (*template.Template, error) {
+// content holds our static web server content.
+//
+//go:embed template/*
+var content embed.FS
+
+func LoadTemplates() (*template.Template, error) {
 	tmpl := template.New("").Funcs(templateFuncs())
 
-	err := filepath.Walk(templatesDir, func(path string, info os.FileInfo, err error) error {
+	err := fs.WalkDir(content, "template", func(path string, info fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !info.IsDir() && strings.HasSuffix(path, ".html") {
-			_, err = tmpl.ParseFiles(path)
+			_, err = tmpl.ParseFS(content, path)
 			if err != nil {
 				return err
 			}

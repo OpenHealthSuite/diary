@@ -14,7 +14,7 @@ paths:
       responses:
         "200":
           description: Successful response
-  /api/config/{configId}:
+  /config/{configId}:
     get:
       summary: Get user configuration
       operationId: getUserConfig
@@ -33,13 +33,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Configuration'
+            text/html:
+              schema:
+                type: string
         "404":
           $ref: '#/components/responses/NotFound'
         "400":
           description: Bad request
         "500":
           $ref: '#/components/responses/UnexpectedError'
-    post:
+    put:
       summary: Store user configuration
       operationId: storeUserConfig
       tags:
@@ -50,31 +53,142 @@ paths:
           required: true
           schema:
             type: string
+        - name: tutorial
+          in: query
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/ConfigurationValue'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MetricLabelForm'
       responses:
         "200":
           description: Configuration stored
+          content:
+            text/html:
+              schema:
+                type: string
         "400":
           description: Bad request
         "404":
           $ref: '#/components/responses/NotFound'
         "500":
           $ref: '#/components/responses/UnexpectedError'
-  /api/logs:
+    post:
+      summary: Create config item
+      operationId: createConfigItem
+      tags:
+        - configuration
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tutorial
+          in: query
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewMetricForm'
+      responses:
+        "200":
+          description: Config item created
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /config/{configId}/{key}:
+    delete:
+      summary: Delete config item
+      operationId: deleteConfigItem
+      tags:
+        - configuration
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tutorial
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Config item deleted
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /config:
+    get:
+      summary: View configuration page
+      operationId: viewConfig
+      tags:
+        - configuration
+      parameters:
+        - name: tutorial
+          in: query
+          schema:
+            type: string
+        - name: modal
+          in: query
+          schema:
+            type: string
+            enum:
+              - purge
+              - upload
+      responses:
+        "200":
+          description: Configuration page
+          content:
+            text/html:
+              schema:
+                type: string
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /logs:
     post:
       summary: Create food log entry
       operationId: createFoodLog
       tags:
         - foodlog
+      parameters:
+        - name: tutorial
+          in: query
+          description: Set to true for the tutorial log flow, which redirects between tutorial steps instead of the htmx log-page flow
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFoodLogEntry'
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/CreateFoodLogEntry'
       responses:
@@ -82,6 +196,9 @@ paths:
           description: Food log created
           content:
             text/plain:
+              schema:
+                type: string
+            text/html:
               schema:
                 type: string
         "400":
@@ -96,13 +213,16 @@ paths:
       parameters:
         - name: startDate
           in: query
-          required: true
           schema:
             type: string
             format: date-time
         - name: endDate
           in: query
-          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: date
+          in: query
           schema:
             type: string
             format: date-time
@@ -115,8 +235,11 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/FoodLogEntry'
+            text/html:
+              schema:
+                type: string
         "400":
-          description: Invalid startDate or endDate
+          description: Invalid startDate and endDate or date
         "500":
           $ref: '#/components/responses/UnexpectedError'
     delete:
@@ -129,23 +252,28 @@ paths:
           description: Food logs purged
         "500":
           $ref: '#/components/responses/UnexpectedError'
-  /api/logs/export:
+  /logs/new:
     get:
-      summary: Export all food logs for user
-      operationId: exportFoodLogs
+      summary: View new log form
+      operationId: viewNewLog
       tags:
         - foodlog
+      parameters:
+        - name: ts
+          in: query
+          description: Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable
+          schema:
+            type: string
       responses:
         "200":
-          description: Exported file
+          description: New log form page
           content:
-            application/octet-stream:
+            text/html:
               schema:
                 type: string
-                format: binary
         "500":
           $ref: '#/components/responses/UnexpectedError'
-  /api/logs/{itemId}:
+  /logs/{itemId}:
     get:
       summary: Get food log entry
       operationId: getFoodLog
@@ -216,6 +344,37 @@ paths:
           $ref: '#/components/responses/NotFound'
         "500":
           $ref: '#/components/responses/UnexpectedError'
+  /logs/export:
+    get:
+      summary: Export all food logs for user
+      operationId: exportFoodLogs
+      tags:
+        - foodlog
+      responses:
+        "200":
+          description: Exported file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /reports:
+    get: 
+      summary: View reports on metrics
+      operationId: viewReports
+      tags:
+        - reporting
+      responses:
+        "200":
+          description: Reports page
+          content:
+            text/html:
+              schema:
+                type: string
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
 components:
   parameters:
   responses:
@@ -273,6 +432,18 @@ components:
           type: string
         priority:
           type: integer
+    MetricLabelForm:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+    NewMetricForm:
+      type: object
+      properties:
+        new_metric:
+          type: string
     SummaryConfiguration:
       type: object
       required:

@@ -14,6 +14,7 @@ type UserFoodLog struct {
 	UserID    string
 	Name      string
 	Metrics   map[string]float64
+	Labels    []string
 	TimeStart time.Time
 	TimeEnd   time.Time
 }
@@ -24,6 +25,7 @@ func FromStorage(stg storage.UserFoodlogentry) UserFoodLog {
 		UserID:    stg.UserID,
 		Name:      stg.Name,
 		Metrics:   stg.Metrics,
+		Labels:    stg.Labels,
 		TimeStart: stg.TimeStart,
 		TimeEnd:   stg.TimeEnd,
 	}
@@ -39,6 +41,7 @@ func ToStorage(ufl UserFoodLog) (*storage.UserFoodlogentry, error) {
 		UserID:    ufl.UserID,
 		Name:      ufl.Name,
 		Metrics:   ufl.Metrics,
+		Labels:    ufl.Labels,
 		TimeStart: ufl.TimeStart,
 		TimeEnd:   ufl.TimeEnd,
 	}, nil
