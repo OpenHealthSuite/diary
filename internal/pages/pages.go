@@ -88,9 +88,6 @@ func (sts *PagesState) registerRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /logs/new", sts.handleNewLogForm)
 
-	mux.HandleFunc("POST /config/metrics", sts.handleSaveMetrics)
-	mux.HandleFunc("POST /config/metrics/new", sts.handleCreateMetric)
-	mux.HandleFunc("DELETE /config/metrics/{key}", sts.handleDeleteMetric)
 	mux.HandleFunc("GET /config/purge", sts.handlePurgePage)
 	mux.HandleFunc("DELETE /config/purge", sts.handlePurgeLogs)
 	mux.HandleFunc("GET /config/upload", sts.handleUploadPage)

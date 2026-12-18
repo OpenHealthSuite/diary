@@ -62,8 +62,19 @@ type MetricConfigItem struct {
 	Priority int    `json:"priority"`
 }
 
+// MetricLabelForm defines model for MetricLabelForm.
+type MetricLabelForm struct {
+	Key   *string `json:"key,omitempty"`
+	Label *string `json:"label,omitempty"`
+}
+
 // MetricsConfiguration Mapping of metric keys to metric configuration
 type MetricsConfiguration map[string]MetricConfigItem
+
+// NewMetricForm defines model for NewMetricForm.
+type NewMetricForm struct {
+	NewMetric *string `json:"new_metric,omitempty"`
+}
 
 // SummaryConfiguration defines model for SummaryConfiguration.
 type SummaryConfiguration struct {
@@ -84,6 +95,21 @@ type ViewConfigParams struct {
 	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
 }
 
+// CreateConfigItemParams defines parameters for CreateConfigItem.
+type CreateConfigItemParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
+// StoreUserConfigParams defines parameters for StoreUserConfig.
+type StoreUserConfigParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
+// DeleteConfigItemParams defines parameters for DeleteConfigItem.
+type DeleteConfigItemParams struct {
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
 // QueryFoodLogsParams defines parameters for QueryFoodLogs.
 type QueryFoodLogsParams struct {
 	StartDate *time.Time `form:"startDate,omitempty" json:"startDate,omitempty"`
@@ -91,8 +117,14 @@ type QueryFoodLogsParams struct {
 	Date      *time.Time `form:"date,omitempty" json:"date,omitempty"`
 }
 
+// CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
+type CreateConfigItemFormdataRequestBody = NewMetricForm
+
 // StoreUserConfigJSONRequestBody defines body for StoreUserConfig for application/json ContentType.
 type StoreUserConfigJSONRequestBody = ConfigurationValue
+
+// StoreUserConfigFormdataRequestBody defines body for StoreUserConfig for application/x-www-form-urlencoded ContentType.
+type StoreUserConfigFormdataRequestBody = MetricLabelForm
 
 // CreateFoodLogJSONRequestBody defines body for CreateFoodLog for application/json ContentType.
 type CreateFoodLogJSONRequestBody = CreateFoodLogEntry

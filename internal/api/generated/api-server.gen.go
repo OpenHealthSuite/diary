@@ -14,18 +14,24 @@ import (
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// Get user configuration
-	// (GET /api/config/{configId})
-	GetUserConfig(w http.ResponseWriter, r *http.Request, configId string)
-	// Store user configuration
-	// (POST /api/config/{configId})
-	StoreUserConfig(w http.ResponseWriter, r *http.Request, configId string)
 	// Test endpoint
 	// (GET /api/ping)
 	TestEndpoint(w http.ResponseWriter, r *http.Request)
 	// View configuration page
 	// (GET /config)
 	ViewConfig(w http.ResponseWriter, r *http.Request, params ViewConfigParams)
+	// Get user configuration
+	// (GET /config/{configId})
+	GetUserConfig(w http.ResponseWriter, r *http.Request, configId string)
+	// Create config item
+	// (POST /config/{configId})
+	CreateConfigItem(w http.ResponseWriter, r *http.Request, configId string, params CreateConfigItemParams)
+	// Store user configuration
+	// (PUT /config/{configId})
+	StoreUserConfig(w http.ResponseWriter, r *http.Request, configId string, params StoreUserConfigParams)
+	// Delete config item
+	// (DELETE /config/{configId}/{key})
+	DeleteConfigItem(w http.ResponseWriter, r *http.Request, configId string, key string, params DeleteConfigItemParams)
 	// Purge all food logs for user
 	// (DELETE /logs)
 	PurgeFoodLogs(w http.ResponseWriter, r *http.Request)
@@ -61,56 +67,6 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
-// GetUserConfig operation middleware
-func (siw *ServerInterfaceWrapper) GetUserConfig(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "configId" -------------
-	var configId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "configId", r.PathValue("configId"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "configId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetUserConfig(w, r, configId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// StoreUserConfig operation middleware
-func (siw *ServerInterfaceWrapper) StoreUserConfig(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "configId" -------------
-	var configId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "configId", r.PathValue("configId"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "configId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StoreUserConfig(w, r, configId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // TestEndpoint operation middleware
 func (siw *ServerInterfaceWrapper) TestEndpoint(w http.ResponseWriter, r *http.Request) {
 
@@ -143,6 +99,148 @@ func (siw *ServerInterfaceWrapper) ViewConfig(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ViewConfig(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUserConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetUserConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "configId" -------------
+	var configId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "configId", r.PathValue("configId"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "configId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserConfig(w, r, configId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateConfigItem operation middleware
+func (siw *ServerInterfaceWrapper) CreateConfigItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "configId" -------------
+	var configId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "configId", r.PathValue("configId"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "configId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateConfigItemParams
+
+	// ------------- Optional query parameter "tutorial" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tutorial", r.URL.Query(), &params.Tutorial, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tutorial", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateConfigItem(w, r, configId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StoreUserConfig operation middleware
+func (siw *ServerInterfaceWrapper) StoreUserConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "configId" -------------
+	var configId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "configId", r.PathValue("configId"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "configId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StoreUserConfigParams
+
+	// ------------- Optional query parameter "tutorial" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tutorial", r.URL.Query(), &params.Tutorial, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tutorial", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StoreUserConfig(w, r, configId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteConfigItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConfigItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "configId" -------------
+	var configId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "configId", r.PathValue("configId"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "configId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteConfigItemParams
+
+	// ------------- Optional query parameter "tutorial" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tutorial", r.URL.Query(), &params.Tutorial, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tutorial", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConfigItem(w, r, configId, key, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -446,10 +544,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc("GET "+options.BaseURL+"/api/config/{configId}", wrapper.GetUserConfig)
-	m.HandleFunc("POST "+options.BaseURL+"/api/config/{configId}", wrapper.StoreUserConfig)
 	m.HandleFunc("GET "+options.BaseURL+"/api/ping", wrapper.TestEndpoint)
 	m.HandleFunc("GET "+options.BaseURL+"/config", wrapper.ViewConfig)
+	m.HandleFunc("GET "+options.BaseURL+"/config/{configId}", wrapper.GetUserConfig)
+	m.HandleFunc("POST "+options.BaseURL+"/config/{configId}", wrapper.CreateConfigItem)
+	m.HandleFunc("PUT "+options.BaseURL+"/config/{configId}", wrapper.StoreUserConfig)
+	m.HandleFunc("DELETE "+options.BaseURL+"/config/{configId}/{key}", wrapper.DeleteConfigItem)
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs", wrapper.PurgeFoodLogs)
 	m.HandleFunc("GET "+options.BaseURL+"/logs", wrapper.QueryFoodLogs)
 	m.HandleFunc("POST "+options.BaseURL+"/logs", wrapper.CreateFoodLog)

@@ -14,7 +14,7 @@ paths:
       responses:
         "200":
           description: Successful response
-  /api/config/{configId}:
+  /config/{configId}:
     get:
       summary: Get user configuration
       operationId: getUserConfig
@@ -33,13 +33,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Configuration'
+            text/html:
+              schema:
+                type: string
         "404":
           $ref: '#/components/responses/NotFound'
         "400":
           description: Bad request
         "500":
           $ref: '#/components/responses/UnexpectedError'
-    post:
+    put:
       summary: Store user configuration
       operationId: storeUserConfig
       tags:
@@ -50,17 +53,92 @@ paths:
           required: true
           schema:
             type: string
+        - name: tutorial
+          in: query
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/ConfigurationValue'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MetricLabelForm'
       responses:
         "200":
           description: Configuration stored
+          content:
+            text/html:
+              schema:
+                type: string
         "400":
           description: Bad request
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      summary: Create config item
+      operationId: createConfigItem
+      tags:
+        - configuration
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tutorial
+          in: query
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewMetricForm'
+      responses:
+        "200":
+          description: Config item created
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /config/{configId}/{key}:
+    delete:
+      summary: Delete config item
+      operationId: deleteConfigItem
+      tags:
+        - configuration
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tutorial
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Config item deleted
+          content:
+            text/html:
+              schema:
+                type: string
         "404":
           $ref: '#/components/responses/NotFound'
         "500":
@@ -320,6 +398,18 @@ components:
           type: string
         priority:
           type: integer
+    MetricLabelForm:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+    NewMetricForm:
+      type: object
+      properties:
+        new_metric:
+          type: string
     SummaryConfiguration:
       type: object
       required:
