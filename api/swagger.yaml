@@ -176,6 +176,12 @@ paths:
       operationId: createFoodLog
       tags:
         - foodlog
+      parameters:
+        - name: tutorial
+          in: query
+          description: Set to true for the tutorial log flow, which redirects between tutorial steps instead of the htmx log-page flow
+          schema:
+            type: string
       requestBody:
         required: true
         content:

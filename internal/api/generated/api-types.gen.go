@@ -139,6 +139,12 @@ type QueryFoodLogsParams struct {
 	Date      *time.Time `form:"date,omitempty" json:"date,omitempty"`
 }
 
+// CreateFoodLogParams defines parameters for CreateFoodLog.
+type CreateFoodLogParams struct {
+	// Tutorial Set to true for the tutorial log flow, which redirects between tutorial steps instead of the htmx log-page flow
+	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+}
+
 // ViewNewLogParams defines parameters for ViewNewLog.
 type ViewNewLogParams struct {
 	// Ts Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable

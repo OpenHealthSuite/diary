@@ -101,7 +101,7 @@ func (sts *ApiState) handleLogsPage(w http.ResponseWriter, r *http.Request, user
 }
 
 // CreateFoodLog implements generated.ServerInterface.
-func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
+func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request, params generated.CreateFoodLogParams) {
 
 	// this isn't quite right as we need to untie html from input
 	if r.Header.Get("content-type") == "application/x-www-form-urlencoded" {
@@ -139,6 +139,8 @@ func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sts *ApiState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
+	tutorialMode := r.URL.Query().Get("tutorial") == "true"
+
 	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {
 		w.WriteHeader(http.StatusForbidden)
@@ -153,6 +155,10 @@ func (sts *ApiState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
 	durationStr := r.PostForm.Get("duration")
 
 	if name == "" {
+		if tutorialMode {
+			http.Redirect(w, r, "/logs?tutorialStep=2", http.StatusSeeOther)
+			return
+		}
 		writeText(w, http.StatusBadRequest, "Name is required")
 		return
 	}
@@ -194,7 +200,16 @@ func (sts *ApiState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
 		Metrics:   metrics,
 	})
 	if err != nil {
+		if tutorialMode {
+			http.Redirect(w, r, "/logs?tutorialStep=2", http.StatusSeeOther)
+			return
+		}
 		writeText(w, http.StatusInternalServerError, "Failed to create log")
+		return
+	}
+
+	if tutorialMode {
+		http.Redirect(w, r, "/logs?tutorialStep=3", http.StatusSeeOther)
 		return
 	}
 

@@ -40,7 +40,7 @@ type ServerInterface interface {
 	QueryFoodLogs(w http.ResponseWriter, r *http.Request, params QueryFoodLogsParams)
 	// Create food log entry
 	// (POST /logs)
-	CreateFoodLog(w http.ResponseWriter, r *http.Request)
+	CreateFoodLog(w http.ResponseWriter, r *http.Request, params CreateFoodLogParams)
 	// Export all food logs for user
 	// (GET /logs/export)
 	ExportFoodLogs(w http.ResponseWriter, r *http.Request)
@@ -321,8 +321,21 @@ func (siw *ServerInterfaceWrapper) QueryFoodLogs(w http.ResponseWriter, r *http.
 // CreateFoodLog operation middleware
 func (siw *ServerInterfaceWrapper) CreateFoodLog(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateFoodLogParams
+
+	// ------------- Optional query parameter "tutorial" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tutorial", r.URL.Query(), &params.Tutorial, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tutorial", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateFoodLog(w, r)
+		siw.Handler.CreateFoodLog(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

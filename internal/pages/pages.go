@@ -80,5 +80,4 @@ func (sts *PagesState) registerRoutes(mux *http.ServeMux) {
 		}
 		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
-	mux.HandleFunc("POST /tutorial/log", sts.handleTutorialLog)
 }
