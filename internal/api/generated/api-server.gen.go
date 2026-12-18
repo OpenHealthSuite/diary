@@ -20,9 +20,6 @@ type ServerInterface interface {
 	// Store user configuration
 	// (POST /api/config/{configId})
 	StoreUserConfig(w http.ResponseWriter, r *http.Request, configId string)
-	// Export all food logs for user
-	// (GET /api/logs/export)
-	ExportFoodLogs(w http.ResponseWriter, r *http.Request)
 	// Test endpoint
 	// (GET /api/ping)
 	TestEndpoint(w http.ResponseWriter, r *http.Request)
@@ -35,6 +32,9 @@ type ServerInterface interface {
 	// Create food log entry
 	// (POST /logs)
 	CreateFoodLog(w http.ResponseWriter, r *http.Request)
+	// Export all food logs for user
+	// (GET /logs/export)
+	ExportFoodLogs(w http.ResponseWriter, r *http.Request)
 	// Delete food log entry
 	// (DELETE /logs/{itemId})
 	DeleteFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
@@ -96,20 +96,6 @@ func (siw *ServerInterfaceWrapper) StoreUserConfig(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StoreUserConfig(w, r, configId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ExportFoodLogs operation middleware
-func (siw *ServerInterfaceWrapper) ExportFoodLogs(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportFoodLogs(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -195,6 +181,20 @@ func (siw *ServerInterfaceWrapper) CreateFoodLog(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateFoodLog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportFoodLogs operation middleware
+func (siw *ServerInterfaceWrapper) ExportFoodLogs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportFoodLogs(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -401,11 +401,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc("GET "+options.BaseURL+"/api/config/{configId}", wrapper.GetUserConfig)
 	m.HandleFunc("POST "+options.BaseURL+"/api/config/{configId}", wrapper.StoreUserConfig)
-	m.HandleFunc("GET "+options.BaseURL+"/api/logs/export", wrapper.ExportFoodLogs)
 	m.HandleFunc("GET "+options.BaseURL+"/api/ping", wrapper.TestEndpoint)
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs", wrapper.PurgeFoodLogs)
 	m.HandleFunc("GET "+options.BaseURL+"/logs", wrapper.QueryFoodLogs)
 	m.HandleFunc("POST "+options.BaseURL+"/logs", wrapper.CreateFoodLog)
+	m.HandleFunc("GET "+options.BaseURL+"/logs/export", wrapper.ExportFoodLogs)
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs/{itemId}", wrapper.DeleteFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/logs/{itemId}", wrapper.GetFoodLog)
 	m.HandleFunc("PUT "+options.BaseURL+"/logs/{itemId}", wrapper.UpdateFoodLog)

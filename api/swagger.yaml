@@ -141,22 +141,6 @@ paths:
           description: Food logs purged
         "500":
           $ref: '#/components/responses/UnexpectedError'
-  /api/logs/export:
-    get:
-      summary: Export all food logs for user
-      operationId: exportFoodLogs
-      tags:
-        - foodlog
-      responses:
-        "200":
-          description: Exported file
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "500":
-          $ref: '#/components/responses/UnexpectedError'
   /logs/{itemId}:
     get:
       summary: Get food log entry
@@ -226,6 +210,22 @@ paths:
           description: Food log deleted
         "404":
           $ref: '#/components/responses/NotFound'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /logs/export:
+    get:
+      summary: Export all food logs for user
+      operationId: exportFoodLogs
+      tags:
+        - foodlog
+      responses:
+        "200":
+          description: Exported file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
         "500":
           $ref: '#/components/responses/UnexpectedError'
 components:
