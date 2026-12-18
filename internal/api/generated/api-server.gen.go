@@ -97,6 +97,14 @@ func (siw *ServerInterfaceWrapper) ViewConfig(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// ------------- Optional query parameter "modal" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modal", r.URL.Query(), &params.Modal, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modal", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ViewConfig(w, r, params)
 	}))

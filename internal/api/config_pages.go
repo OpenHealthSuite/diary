@@ -32,6 +32,15 @@ func (srvst *ApiState) ViewConfig(w http.ResponseWriter, r *http.Request, params
 		"TutorialMode":   tutorialMode,
 	}
 
+	if params.Modal != nil {
+		switch *params.Modal {
+		case generated.Purge:
+			data["PurgeModal"] = true
+		case generated.Upload:
+			data["UploadModal"] = true
+		}
+	}
+
 	srvst.renderHTML(w, "pages/config", data)
 }
 

@@ -7,7 +7,8 @@
     <div class="modal__content">
       <h1>Warning!</h1>
       <p>This will <em>irretrievably</em> purge your food logs from the system.</p>
-      <form hx-delete="/config/purge" hx-swap="none">
+      <form hx-delete="/logs" hx-swap="none"
+            hx-on::after-request="if (event.detail.successful) window.location.href='/config'">
         <button type="submit">Purge Logs</button>
       </form>
     </div>

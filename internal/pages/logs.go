@@ -54,29 +54,6 @@ func (sts *PagesState) handleNewLogForm(w http.ResponseWriter, r *http.Request) 
 	sts.renderHTML(w, "pages/home", data)
 }
 
-func (sts *PagesState) handleConfig(w http.ResponseWriter, r *http.Request) {
-	user_id, err := auth.GetUserId(r)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	metrics, err := sts.Metrics.GetUserMetrics(r.Context(), *user_id)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	tutorialMode := r.URL.Query().Get("tutorial") == "1"
-
-	data := map[string]any{
-		"CurrentPath":    "/config",
-		"Metrics":        *metrics,
-		"LogoutEndpoint": sts.Config.SignoutEndpoint,
-		"TutorialMode":   tutorialMode,
-	}
-
-	sts.renderHTML(w, "pages/config", data)
-}
-
 func (sts *PagesState) handleTutorialLog(w http.ResponseWriter, r *http.Request) {
 	userIdPtr, err := auth.GetUserId(r)
 	if err != nil {

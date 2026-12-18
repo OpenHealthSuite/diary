@@ -154,6 +154,13 @@ paths:
           in: query
           schema:
             type: string
+        - name: modal
+          in: query
+          schema:
+            type: string
+            enum:
+              - purge
+              - upload
       responses:
         "200":
           description: Configuration page

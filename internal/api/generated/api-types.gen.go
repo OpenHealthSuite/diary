@@ -10,6 +10,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ViewConfigParamsModal.
+const (
+	Purge  ViewConfigParamsModal = "purge"
+	Upload ViewConfigParamsModal = "upload"
+)
+
+// Valid indicates whether the value is a known member of the ViewConfigParamsModal enum.
+func (e ViewConfigParamsModal) Valid() bool {
+	switch e {
+	case Purge:
+		return true
+	case Upload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Configuration defines model for Configuration.
 type Configuration struct {
 	Id    string             `json:"id"`
@@ -92,8 +110,12 @@ type UnexpectedError = Error
 
 // ViewConfigParams defines parameters for ViewConfig.
 type ViewConfigParams struct {
-	Tutorial *string `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+	Tutorial *string                `form:"tutorial,omitempty" json:"tutorial,omitempty"`
+	Modal    *ViewConfigParamsModal `form:"modal,omitempty" json:"modal,omitempty"`
 }
+
+// ViewConfigParamsModal defines parameters for ViewConfig.
+type ViewConfigParamsModal string
 
 // CreateConfigItemParams defines parameters for CreateConfigItem.
 type CreateConfigItemParams struct {

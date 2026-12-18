@@ -56,12 +56,6 @@ func (sts *PagesState) renderHTML(w http.ResponseWriter, name string, data any) 
 	}
 }
 
-func writeText(w http.ResponseWriter, status int, s string) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(status)
-	w.Write([]byte(s))
-}
-
 func (sts *PagesState) registerStatic(mux *http.ServeMux) {
 	stscdir := "web/static"
 	if sts.Config.StaticDirectory != "" {
@@ -87,10 +81,6 @@ func (sts *PagesState) registerRoutes(mux *http.ServeMux) {
 		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
 	mux.HandleFunc("GET /logs/new", sts.handleNewLogForm)
-
-	mux.HandleFunc("GET /config/purge", sts.handlePurgePage)
-	mux.HandleFunc("DELETE /config/purge", sts.handlePurgeLogs)
-	mux.HandleFunc("GET /config/upload", sts.handleUploadPage)
 
 	mux.HandleFunc("POST /tutorial/log", sts.handleTutorialLog)
 }
