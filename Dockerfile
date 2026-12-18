@@ -22,8 +22,7 @@ WORKDIR /app
 COPY api api
 COPY --from=server-builder /usr/src/app/dist/server /app
 
-# Copy templates and static assets
-COPY web/template /app/web/template
+# Copy static assets
 COPY web/static /app/web/static
 
 EXPOSE 8080
