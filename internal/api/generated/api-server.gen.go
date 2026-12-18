@@ -44,6 +44,9 @@ type ServerInterface interface {
 	// Update food log entry
 	// (PUT /logs/{itemId})
 	UpdateFoodLog(w http.ResponseWriter, r *http.Request, itemId string)
+	// View reports on metrics
+	// (GET /reports)
+	ViewReports(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -279,6 +282,20 @@ func (siw *ServerInterfaceWrapper) UpdateFoodLog(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ViewReports operation middleware
+func (siw *ServerInterfaceWrapper) ViewReports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ViewReports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -409,6 +426,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("DELETE "+options.BaseURL+"/logs/{itemId}", wrapper.DeleteFoodLog)
 	m.HandleFunc("GET "+options.BaseURL+"/logs/{itemId}", wrapper.GetFoodLog)
 	m.HandleFunc("PUT "+options.BaseURL+"/logs/{itemId}", wrapper.UpdateFoodLog)
+	m.HandleFunc("GET "+options.BaseURL+"/reports", wrapper.ViewReports)
 
 	return m
 }
