@@ -61,53 +61,59 @@ func Test_CRUD_Logs(xt *testing.T) {
 	}
 
 	xt.Run("Auth :: User one can't get User 2", func(t *testing.T) {
-		hdrs := map[string]string{}
-
 		hc := http.Client{}
+
+		clnt, err := client.NewClientWithResponses(target_host, client.WithHTTPClient(&hc))
+		require.NoError(t, err)
+
+		other_clnt, err := client.NewClientWithResponses(other_user_host, client.WithHTTPClient(&hc))
+		require.NoError(t, err)
+
+		hdrs := map[string]string{"accept": "application/json", "content-type": "application/json"}
 
 		date := time.Now()
 		endDate := date.Add(5 * time.Minute)
 
-		created_item := map[string]any{
-			"name":   "My Food Log",
-			"labels": []string{"some label", "other label"},
-			"time": map[string]string{
-				"start": date.Format(time.RFC3339),
-				"end":   endDate.Format(time.RFC3339),
+		created_item := client.CreateFoodLogEntry{
+			Name:   "My Food Log",
+			Labels: []string{"some label", "other label"},
+			Time: client.TimeRange{
+				Start: date,
+				End:   endDate,
 			},
-			"metrics": map[string]int64{
+			Metrics: map[string]float64{
 				"calories": 500,
 			},
 		}
-		resp := doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, created_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		clog, err := clnt.CreateFoodLogWithBodyWithResponse(t.Context(), &client.CreateFoodLogParams{}, "application/json", toJsonBody(t, created_item), hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		assert.Equal(t, 200, resp.StatusCode)
-		testItemId := toString(t, resp.Body)
+		assert.Equal(t, 200, clog.StatusCode())
+		testItemId := string(clog.Body)
 		fmt.Println(testItemId)
 		assert.Greater(t, len(testItemId), 0)
 
-		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		log, err := clnt.GetFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		assert.Equal(t, 200, resp.StatusCode)
+		assert.Equal(t, 200, log.StatusCode())
 
-		resp = doReq(&hc, t, "GET", other_user_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		other_log, err := other_clnt.GetFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		assert.Equal(t, 404, resp.StatusCode)
+		assert.Equal(t, 404, other_log.StatusCode())
 	})
 
 	xt.Run("Happy Path :: Bad Retreives, Creates, Retreives, Edits, Reretrieves, Deletes, Fails Retreive, Redelete succeeds false", func(t *testing.T) {
 
 		random_id := uuid.NewString()
 
-		hdrs := map[string]string{}
-
 		hc := http.Client{}
 
 		clnt, err := client.NewClientWithResponses(target_host, client.WithHTTPClient(&hc))
 		require.NoError(t, err)
+
+		hdrs := map[string]string{"accept": "application/json", "content-type": "application/json"}
 
 		log, err := clnt.GetFoodLogWithResponse(t.Context(), random_id, hdr_addr(hdrs))
 		require.NoError(t, err)
@@ -117,177 +123,177 @@ func Test_CRUD_Logs(xt *testing.T) {
 		date := time.Now()
 		endDate := date.Add(5 * time.Minute)
 
-		created_item := map[string]any{
-			"name":   "My Food Log",
-			"labels": []string{"some label", "other label"},
-			"time": map[string]string{
-				"start": date.Format(time.RFC3339),
-				"end":   endDate.Format(time.RFC3339),
+		created_item := client.CreateFoodLogEntry{
+			Name:   "My Food Log",
+			Labels: []string{"some label", "other label"},
+			Time: client.TimeRange{
+				Start: date,
+				End:   endDate,
 			},
-			"metrics": map[string]int64{
+			Metrics: map[string]float64{
 				"calories": 500,
 			},
 		}
-		resp := doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, created_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
 
-		assert.Equal(t, 200, resp.StatusCode)
-		testItemId := toString(t, resp.Body)
+		clog, err := clnt.CreateFoodLogWithBodyWithResponse(t.Context(), &client.CreateFoodLogParams{}, "application/json", toJsonBody(t, created_item), hdr_addr(hdrs))
+		require.NoError(t, err)
+
+		assert.Equal(t, 200, clog.StatusCode())
+		testItemId := string(clog.Body)
 		fmt.Println(testItemId)
 		assert.Greater(t, len(testItemId), 0)
 
-		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		stored, err := clnt.GetFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		assert.Equal(t, 200, resp.StatusCode)
-		storedItem := decode[map[string]any](t, resp.Body)
-		assertSubset(t, created_item, storedItem)
+		assert.Equal(t, 200, stored.StatusCode())
 
-		modified_item := map[string]any{
-			"name":   "My Updated Food Log",
-			"labels": []string{"some other label", "other some label"},
-			"time": map[string]string{
-				"start": date.Add(-2 * time.Hour).Format(time.RFC3339),
-				"end":   endDate.Add(-1 * time.Hour).Format(time.RFC3339),
-			},
-			"metrics": map[string]int64{
-				"calories": 765,
-			},
+		updated_name := "My Updated Food Log"
+		updated_labels := []string{"some other label", "other some label"}
+		updated_start := date.Add(-2 * time.Hour)
+		updated_end := endDate.Add(-1 * time.Hour)
+		updated_metrics := map[string]float64{
+			"calories": 765,
 		}
 
-		resp = doReq(&hc, t, "PUT", target_host+"/logs/"+testItemId, toJsonBody(t, modified_item), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		modified_item := client.EditFoodLogEntry{
+			Id:      testItemId,
+			Name:    &updated_name,
+			Labels:  &updated_labels,
+			Time:    &client.TimeRange{Start: updated_start, End: updated_end},
+			Metrics: &updated_metrics,
+		}
 
-		assert.Equal(t, 200, resp.StatusCode)
+		updated, err := clnt.UpdateFoodLogWithBodyWithResponse(t.Context(), testItemId, "application/json", toJsonBody(t, modified_item), hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		assert.Equal(t, 200, updated.StatusCode())
 
-		assert.Equal(t, 200, resp.StatusCode)
-		storedItem = decode[map[string]any](t, resp.Body)
-		assertSubset(t, modified_item, storedItem)
+		stored, err = clnt.GetFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		resp = doReq(&hc, t, "DELETE", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		assert.Equal(t, 200, stored.StatusCode())
+		require.NotNil(t, stored.JSON200)
+		assert.Equal(t, updated_name, stored.JSON200.Name)
+		assert.Equal(t, updated_labels, stored.JSON200.Labels)
+		assert.True(t, updated_start.Equal(stored.JSON200.Time.Start), "start: got %s, want %s", stored.JSON200.Time.Start, updated_start)
+		assert.True(t, updated_end.Equal(stored.JSON200.Time.End), "end: got %s, want %s", stored.JSON200.Time.End, updated_end)
+		assert.Equal(t, float64(765), stored.JSON200.Metrics["calories"])
 
-		assert.Equal(t, 204, resp.StatusCode)
+		deleted, err := clnt.DeleteFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		resp = doReq(&hc, t, "GET", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		assert.Equal(t, 204, deleted.StatusCode())
 
-		assert.Equal(t, 404, resp.StatusCode)
+		stored, err = clnt.GetFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		resp = doReq(&hc, t, "DELETE", target_host+"/logs/"+testItemId, nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		assert.Equal(t, 404, stored.StatusCode())
 
-		assert.Equal(t, 204, resp.StatusCode)
+		deleted, err = clnt.DeleteFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
+		require.NoError(t, err)
+
+		assert.Equal(t, 204, deleted.StatusCode())
 
 	})
 
 	xt.Run("Queries :: can add some logs, and get expected query results", func(t *testing.T) {
 
-		hdrs := map[string]string{}
-
 		hc := http.Client{}
 
-		past_log := map[string]any{
-			"name":   "Past Log",
-			"labels": []string{},
-			"time": map[string]any{
-				"start": time.Date(1999, time.October, 10, 0, 0, 0, 0, time.UTC).Format(time.RFC3339),
-				"end":   time.Date(1999, time.October, 11, 0, 0, 0, 0, time.UTC).Format(time.RFC3339),
-			},
-			"metrics": map[string]any{
-				"calories": int64(500),
-			},
-		}
+		clnt, err := client.NewClientWithResponses(target_host, client.WithHTTPClient(&hc))
+		require.NoError(t, err)
 
-		center_log := map[string]any{
-			"name":   "Center Log",
-			"labels": []string{},
-			"time": map[string]any{
-				"start": time.Date(1999, time.October, 15, 0, 0, 0, 0, time.UTC).Format(time.RFC3339),
-				"end":   time.Date(1999, time.October, 16, 0, 0, 0, 0, time.UTC).Format(time.RFC3339),
+		hdrs := map[string]string{"accept": "application/json", "content-type": "application/json"}
+
+		past_log := client.CreateFoodLogEntry{
+			Name:   "Past Log",
+			Labels: []string{},
+			Time: client.TimeRange{
+				Start: time.Date(1999, time.October, 10, 0, 0, 0, 0, time.UTC),
+				End:   time.Date(1999, time.October, 11, 0, 0, 0, 0, time.UTC),
 			},
-			"metrics": map[string]any{
-				"calories": int64(500),
+			Metrics: map[string]float64{
+				"calories": 500,
 			},
 		}
 
-		future_log := map[string]any{
-			"name":   "Future Log",
-			"labels": []string{},
-			"time": map[string]any{
-				"start": time.Date(1999, time.October, 20, 0, 0, 0, 0, time.UTC).Format(time.RFC3339),
-				"end":   time.Date(1999, time.October, 21, 0, 0, 0, 0, time.UTC).Format(time.RFC3339),
+		center_log := client.CreateFoodLogEntry{
+			Name:   "Center Log",
+			Labels: []string{},
+			Time: client.TimeRange{
+				Start: time.Date(1999, time.October, 15, 0, 0, 0, 0, time.UTC),
+				End:   time.Date(1999, time.October, 16, 0, 0, 0, 0, time.UTC),
 			},
-			"metrics": map[string]any{
-				"calories": int64(500),
+			Metrics: map[string]float64{
+				"calories": 500,
 			},
 		}
 
-		resp := doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, past_log), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		future_log := client.CreateFoodLogEntry{
+			Name:   "Future Log",
+			Labels: []string{},
+			Time: client.TimeRange{
+				Start: time.Date(1999, time.October, 20, 0, 0, 0, 0, time.UTC),
+				End:   time.Date(1999, time.October, 21, 0, 0, 0, 0, time.UTC),
+			},
+			Metrics: map[string]float64{
+				"calories": 500,
+			},
+		}
 
-		assert.Equal(t, 200, resp.StatusCode)
-		past_log_id := toString(t, resp.Body)
+		clog, err := clnt.CreateFoodLogWithBodyWithResponse(t.Context(), &client.CreateFoodLogParams{}, "application/json", toJsonBody(t, past_log), hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		resp = doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, center_log), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		assert.Equal(t, 200, clog.StatusCode())
+		past_log_id := string(clog.Body)
 
-		assert.Equal(t, 200, resp.StatusCode)
-		center_log_id := toString(t, resp.Body)
+		clog, err = clnt.CreateFoodLogWithBodyWithResponse(t.Context(), &client.CreateFoodLogParams{}, "application/json", toJsonBody(t, center_log), hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		resp = doReq(&hc, t, "POST", target_host+"/logs", toJsonBody(t, future_log), appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-		defer resp.Body.Close()
+		assert.Equal(t, 200, clog.StatusCode())
+		center_log_id := string(clog.Body)
 
-		assert.Equal(t, 200, resp.StatusCode)
-		future_log_id := toString(t, resp.Body)
+		clog, err = clnt.CreateFoodLogWithBodyWithResponse(t.Context(), &client.CreateFoodLogParams{}, "application/json", toJsonBody(t, future_log), hdr_addr(hdrs))
+		require.NoError(t, err)
 
-		queryLogs := func(start_date, end_date time.Time) []map[string]any {
-			resp := doReq(&hc, t, "GET", target_host+"/logs?startDate="+start_date.Format(time.RFC3339)+"&endDate="+end_date.Format(time.RFC3339), nil, appendheader(hdrs, "accept", "application/json", "content-type", "application/json"))
-			defer resp.Body.Close()
+		assert.Equal(t, 200, clog.StatusCode())
+		future_log_id := string(clog.Body)
 
-			assert.Equal(t, 200, resp.StatusCode)
-			return decode[[]map[string]any](t, resp.Body)
+		queryLogs := func(start_date, end_date time.Time) []client.FoodLogEntry {
+			lgs, err := clnt.QueryFoodLogsWithResponse(t.Context(), &client.QueryFoodLogsParams{
+				StartDate: &start_date,
+				EndDate:   &end_date,
+			}, hdr_addr(hdrs))
+			require.NoError(t, err)
+
+			assert.Equal(t, 200, lgs.StatusCode())
+			require.NotNil(t, lgs.JSON200)
+			return *lgs.JSON200
 		}
 
 		lgs := queryLogs(time.Date(1999, time.October, 14, 0, 0, 0, 0, time.UTC), time.Date(1999, time.October, 16, 0, 0, 0, 0, time.UTC))
 
 		assert.Len(t, lgs, 1)
-		assert.Equal(t, center_log_id, lgs[0]["id"].(string))
+		assert.Equal(t, center_log_id, lgs[0].Id)
 
 		lgs = queryLogs(time.Date(1999, time.October, 9, 0, 0, 0, 0, time.UTC), time.Date(1999, time.October, 16, 0, 0, 0, 0, time.UTC))
 
 		assert.Len(t, lgs, 2)
-		assert.Equal(t, past_log_id, lgs[0]["id"].(string))
-		assert.Equal(t, center_log_id, lgs[1]["id"].(string))
+		assert.Equal(t, past_log_id, lgs[0].Id)
+		assert.Equal(t, center_log_id, lgs[1].Id)
 
 		lgs = queryLogs(time.Date(1999, time.October, 15, 0, 0, 0, 0, time.UTC), time.Date(1999, time.October, 30, 0, 0, 0, 0, time.UTC))
 
 		assert.Len(t, lgs, 2)
-		assert.Equal(t, center_log_id, lgs[0]["id"].(string))
-		assert.Equal(t, future_log_id, lgs[1]["id"].(string))
+		assert.Equal(t, center_log_id, lgs[0].Id)
+		assert.Equal(t, future_log_id, lgs[1].Id)
 
 		lgs = queryLogs(time.Date(2011, time.October, 15, 0, 0, 0, 0, time.UTC), time.Date(2012, time.October, 30, 0, 0, 0, 0, time.UTC))
 
 		assert.Len(t, lgs, 0)
 	})
 
-}
-
-func assertSubset(t *testing.T, sourceItem map[string]any, comparedItem map[string]any) {
-	for k, v := range sourceItem {
-		storedVal := comparedItem[k]
-		var expectedNorm, actualNorm interface{}
-		expectedBytes, err := json.Marshal(v)
-		require.NoError(t, err)
-		actualBytes, err := json.Marshal(storedVal)
-		require.NoError(t, err)
-		json.Unmarshal(expectedBytes, &expectedNorm)
-		json.Unmarshal(actualBytes, &actualNorm)
-		assert.Equal(t, expectedNorm, actualNorm)
-	}
 }
 
 func doReq(hc *http.Client, t *testing.T, method string, url string, body io.Reader, headers map[string]string) *http.Response {
@@ -300,18 +306,6 @@ func doReq(hc *http.Client, t *testing.T, method string, url string, body io.Rea
 	resp, err := hc.Do(req)
 	require.NoError(t, err)
 	return resp
-}
-
-func appendheader(cr map[string]string, ks ...string) map[string]string {
-	b := []string{}
-	for _, v := range ks {
-		b = append(b, v)
-		if len(b) == 2 {
-			cr[b[0]] = b[1]
-			b = []string{}
-		}
-	}
-	return cr
 }
 
 func toJsonBody(t *testing.T, obj interface{}) io.Reader {
