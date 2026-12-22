@@ -65,7 +65,7 @@ func (q *Queries) CreateFoodLogEntryMetric(ctx context.Context, arg CreateFoodLo
 }
 
 const deleteFoodLogEntry = `-- name: DeleteFoodLogEntry :exec
-DELETE FROM user_foodlogentry WHERE user_id = ? AND id = ?
+UPDATE user_foodlogentry SET deleted_at = CURRENT_TIMESTAMP, name = '', time_start = CURRENT_TIMESTAMP, time_end = CURRENT_TIMESTAMP, labels = CAST('[]' AS BLOB) WHERE deleted_at IS NULL AND user_id = ? AND id = ?
 `
 
 type DeleteFoodLogEntryParams struct {
@@ -93,12 +93,12 @@ func (q *Queries) DeleteFoodLogEntryMetrics(ctx context.Context, arg DeleteFoodL
 }
 
 const exportFoodLogEntries = `-- name: ExportFoodLogEntries :many
-SELECT  ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, json_group_array(
+SELECT  ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, ufle.created_at, ufle.updated_at, ufle.deleted_at, json_group_array(
     json_object('key', uflem.metric_key, 'value', uflem.metric_value)
   ) AS metrics
 FROM user_foodlogentry ufle
 INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
-WHERE ufle.user_id = ? 
+WHERE ufle.user_id = ? AND ufle.deleted_at IS NULL 
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC
 `
@@ -110,6 +110,9 @@ type ExportFoodLogEntriesRow struct {
 	Labels    json.RawMessage
 	TimeStart time.Time
 	TimeEnd   time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt interface{}
 	Metrics   interface{}
 }
 
@@ -129,6 +132,9 @@ func (q *Queries) ExportFoodLogEntries(ctx context.Context, userID string) ([]Ex
 			&i.Labels,
 			&i.TimeStart,
 			&i.TimeEnd,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
 			&i.Metrics,
 		); err != nil {
 			return nil, err
@@ -145,7 +151,7 @@ func (q *Queries) ExportFoodLogEntries(ctx context.Context, userID string) ([]Ex
 }
 
 const getFoodLogEntry = `-- name: GetFoodLogEntry :one
-SELECT user_id, id, name, labels, time_start, time_end FROM user_foodlogentry WHERE user_id = ? AND id = ?
+SELECT user_id, id, name, labels, time_start, time_end, created_at, updated_at, deleted_at FROM user_foodlogentry WHERE user_id = ? AND id = ?
 `
 
 type GetFoodLogEntryParams struct {
@@ -163,6 +169,9 @@ func (q *Queries) GetFoodLogEntry(ctx context.Context, arg GetFoodLogEntryParams
 		&i.Labels,
 		&i.TimeStart,
 		&i.TimeEnd,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -214,12 +223,12 @@ func (q *Queries) PurgeFoodLogEntries(ctx context.Context, userID string) error 
 }
 
 const queryFoodLogEntries = `-- name: QueryFoodLogEntries :many
-SELECT ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, json_group_array(
+SELECT ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, ufle.created_at, ufle.updated_at, ufle.deleted_at, json_group_array(
     json_object('key', uflem.metric_key, 'value', uflem.metric_value)
   ) AS metrics
 FROM user_foodlogentry ufle
 INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
-WHERE ufle.user_id = ? AND ufle.time_start >= ? AND ufle.time_end <= ?
+WHERE ufle.deleted_at IS NULL AND ufle.user_id = ? AND ufle.time_start >= ? AND ufle.time_end <= ?
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC
 `
@@ -237,6 +246,9 @@ type QueryFoodLogEntriesRow struct {
 	Labels    json.RawMessage
 	TimeStart time.Time
 	TimeEnd   time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt interface{}
 	Metrics   interface{}
 }
 
@@ -256,6 +268,9 @@ func (q *Queries) QueryFoodLogEntries(ctx context.Context, arg QueryFoodLogEntri
 			&i.Labels,
 			&i.TimeStart,
 			&i.TimeEnd,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
 			&i.Metrics,
 		); err != nil {
 			return nil, err
@@ -273,8 +288,8 @@ func (q *Queries) QueryFoodLogEntries(ctx context.Context, arg QueryFoodLogEntri
 
 const updateFoodLogEntry = `-- name: UpdateFoodLogEntry :one
 UPDATE user_foodlogentry
-SET name = ?, labels = ?, time_start = ?, time_end = ?
-WHERE user_id = ? AND id = ?
+SET name = ?, labels = ?, time_start = ?, time_end = ?, updated_at = CURRENT_TIMESTAMP
+WHERE deleted_at IS NULL AND user_id = ? AND id = ?
 RETURNING id
 `
 

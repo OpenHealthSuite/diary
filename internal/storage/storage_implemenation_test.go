@@ -58,7 +58,7 @@ func setupPostgres(ctx context.Context, t *testing.T) (types.Storage, func()) {
 func setupSqlite(ctx context.Context, t *testing.T) (types.Storage, func()) {
 
 	cfg := config.ServerConfiguration{
-		PostgresConnectionString: ":memory:",
+		SqliteFile: ":memory:",
 	}
 
 	strg, err := sqlite.SetupSqlite(&cfg)
@@ -168,7 +168,19 @@ func Test_StorageImplementations(xt *testing.T) {
 					ID:     *id,
 				})
 
-				assert.Error(t, err)
+				require.NoError(t, err)
+				assert.NotNil(t, strd.DeletedAt)
+				// deleted entries are anonymised on delete
+				assert.Equal(t, "", strd.Name)
+				assert.Empty(t, strd.Labels)
+
+				lst, err := strg.QueryFoodLogEntries(ctx, types.QueryFoodLogEntriesParams{
+					UserID:    userid,
+					TimeStart: ts.Add(time.Hour * -1),
+					TimeEnd:   ts.Add(time.Hour * 5),
+				})
+				require.NoError(t, err)
+				assert.Len(t, lst, 0)
 			})
 
 			t.Run("Update non-existent log returns error", func(t *testing.T) {

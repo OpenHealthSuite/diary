@@ -95,6 +95,10 @@ type UserFoodlogentry struct {
 	Metrics   map[string]float64
 	TimeStart time.Time
 	TimeEnd   time.Time
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
 }
 
 type UserFoodlogentryMetric struct {

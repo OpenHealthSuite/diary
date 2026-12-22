@@ -26,6 +26,9 @@ type UserFoodlogentry struct {
 	Labels    []string
 	TimeStart pgtype.Timestamp
 	TimeEnd   pgtype.Timestamp
+	CreatedAt pgtype.Timestamp
+	UpdatedAt pgtype.Timestamp
+	DeletedAt pgtype.Timestamp
 }
 
 type UserFoodlogentryMetric struct {

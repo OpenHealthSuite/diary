@@ -43,6 +43,11 @@ func (g *ApiState) GetFoodLog(w http.ResponseWriter, r *http.Request, itemId str
 		return
 	}
 
+	if entry.DeletedAt != nil {
+		writeJSON(w, http.StatusGone, generated.Error{Code: 410, Message: "Food log entry deleted"})
+		return
+	}
+
 	resp := generated.FoodLogEntry{
 		Id:     entry.ID.String(),
 		Name:   entry.Name,
@@ -52,6 +57,9 @@ func (g *ApiState) GetFoodLog(w http.ResponseWriter, r *http.Request, itemId str
 			End:   entry.TimeEnd,
 		},
 		Metrics: entry.Metrics,
+
+		CreatedAt: entry.CreatedAt,
+		UpdatedAt: entry.UpdatedAt,
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -92,6 +100,11 @@ func (g *ApiState) UpdateFoodLog(w http.ResponseWriter, r *http.Request, itemId 
 		return
 	}
 
+	if entry.DeletedAt != nil {
+		writeJSON(w, http.StatusGone, generated.Error{Code: 410, Message: "Food log entry deleted"})
+		return
+	}
+
 	// Prepare updated fields
 	name := entry.Name
 	if req.Name != nil {
@@ -128,15 +141,27 @@ func (g *ApiState) UpdateFoodLog(w http.ResponseWriter, r *http.Request, itemId 
 		return
 	}
 
+	stored, err := g.Storage.GetFoodLogEntry(r.Context(), struct {
+		UserID string
+		ID     uuid.UUID
+	}{UserID: userId, ID: id})
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
+		return
+	}
+
 	resp := generated.FoodLogEntry{
-		Id:     id.String(),
-		Name:   name,
-		Labels: labels,
+		Id:     stored.ID.String(),
+		Name:   stored.Name,
+		Labels: stored.Labels,
 		Time: generated.TimeRange{
-			Start: tsStart,
-			End:   tsEnd,
+			Start: stored.TimeStart,
+			End:   stored.TimeEnd,
 		},
-		Metrics: metrics,
+		Metrics: stored.Metrics,
+
+		CreatedAt: stored.CreatedAt,
+		UpdatedAt: stored.UpdatedAt,
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -180,6 +205,11 @@ func (sts *ApiState) handleEditLogForm(w http.ResponseWriter, r *http.Request, u
 	})
 	if err != nil {
 		writeText(w, http.StatusNotFound, "Log not found")
+		return
+	}
+
+	if entry.DeletedAt != nil {
+		writeText(w, http.StatusGone, "Log deleted")
 		return
 	}
 
@@ -286,12 +316,16 @@ func (sts *ApiState) handleUpdateLog(w http.ResponseWriter, r *http.Request, use
 
 func (sts *ApiState) handleDeleteLog(w http.ResponseWriter, r *http.Request, userId string, id uuid.UUID) {
 
-	entry, _ := sts.Storage.GetFoodLogEntry(r.Context(), types.GetFoodLogEntryParams{
+	entry, err := sts.Storage.GetFoodLogEntry(r.Context(), types.GetFoodLogEntryParams{
 		UserID: userId,
 		ID:     id,
 	})
+	if err != nil {
+		writeText(w, http.StatusNotFound, "Log not found")
+		return
+	}
 
-	err := sts.Storage.DeleteFoodLogEntry(r.Context(), types.DeleteFoodLogEntryParams{
+	err = sts.Storage.DeleteFoodLogEntry(r.Context(), types.DeleteFoodLogEntryParams{
 		UserID: userId,
 		ID:     id,
 	})

@@ -1,0 +1,9 @@
+ALTER TABLE 
+    user_foodlogentry
+ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE 
+    user_foodlogentry
+ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE 
+    user_foodlogentry
+ADD COLUMN deleted_at TIMESTAMP NULL;

@@ -26,6 +26,9 @@ type UserFoodlogentry struct {
 	Labels    json.RawMessage
 	TimeStart time.Time
 	TimeEnd   time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt interface{}
 }
 
 type UserFoodlogentryMetric struct {

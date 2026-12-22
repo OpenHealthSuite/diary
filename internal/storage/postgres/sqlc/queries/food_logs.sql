@@ -21,18 +21,18 @@ SELECT ufle.*, jsonb_agg(
   ) AS metrics
 FROM user_foodlogentry ufle
 INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
-WHERE ufle.user_id = $1 AND ufle.time_start >= $2 AND ufle.time_end <= $3
+WHERE ufle.deleted_at IS NULL AND ufle.user_id = $1 AND ufle.time_start >= $2 AND ufle.time_end <= $3
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC;
 
 -- name: UpdateFoodLogEntry :one
 UPDATE user_foodlogentry
-SET name = $3, labels = $4, time_start = $5, time_end = $6
-WHERE user_id = $1 AND id = $2
+SET name = $3, labels = $4, time_start = $5, time_end = $6, updated_at = CURRENT_TIMESTAMP
+WHERE deleted_at IS NULL AND user_id = $1 AND id = $2
 RETURNING id;
 
 -- name: DeleteFoodLogEntry :exec
-DELETE FROM user_foodlogentry WHERE user_id = $1 AND id = $2;
+UPDATE user_foodlogentry SET deleted_at = CURRENT_TIMESTAMP, name = '', time_start = CURRENT_TIMESTAMP, time_end = CURRENT_TIMESTAMP, labels = array[]::varchar[] WHERE deleted_at IS NULL AND user_id = $1 AND id = $2;
 
 -- name: DeleteFoodLogEntryMetrics :exec
 DELETE FROM user_foodlogentry_metrics WHERE user_id = $1 AND foodlogentry_id = $2;
@@ -46,6 +46,6 @@ SELECT  ufle.*, jsonb_agg(
   ) AS metrics
 FROM user_foodlogentry ufle
 INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
-WHERE ufle.user_id = $1 
+WHERE ufle.user_id = $1 AND ufle.deleted_at IS NULL 
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC;

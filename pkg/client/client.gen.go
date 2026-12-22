@@ -74,11 +74,13 @@ type Error struct {
 
 // FoodLogEntry defines model for FoodLogEntry.
 type FoodLogEntry struct {
-	Id      string             `json:"id"`
-	Labels  []string           `json:"labels"`
-	Metrics map[string]float64 `json:"metrics"`
-	Name    string             `json:"name"`
-	Time    TimeRange          `json:"time"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        string             `json:"id"`
+	Labels    []string           `json:"labels"`
+	Metrics   map[string]float64 `json:"metrics"`
+	Name      string             `json:"name"`
+	Time      TimeRange          `json:"time"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 // MetricConfigItem defines model for MetricConfigItem.
@@ -111,6 +113,9 @@ type TimeRange struct {
 	End   time.Time `json:"end"`
 	Start time.Time `json:"start"`
 }
+
+// Gone defines model for Gone.
+type Gone = Error
 
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
@@ -1754,6 +1759,7 @@ type GetFoodLogResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *FoodLogEntry
+	JSON410      *Gone
 	JSON500      *UnexpectedError
 }
 
@@ -1777,6 +1783,7 @@ type UpdateFoodLogResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *FoodLogEntry
+	JSON410      *Gone
 	JSON500      *UnexpectedError
 }
 
@@ -2344,6 +2351,13 @@ func ParseGetFoodLogResponse(rsp *http.Response) (*GetFoodLogResponse, error) {
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Gone
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest UnexpectedError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -2376,6 +2390,13 @@ func ParseUpdateFoodLogResponse(rsp *http.Response) (*UpdateFoodLogResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Gone
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest UnexpectedError

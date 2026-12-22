@@ -17,6 +17,9 @@ type UserFoodLog struct {
 	Labels    []string
 	TimeStart time.Time
 	TimeEnd   time.Time
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func FromStorage(stg storage.UserFoodlogentry) UserFoodLog {
@@ -28,6 +31,9 @@ func FromStorage(stg storage.UserFoodlogentry) UserFoodLog {
 		Labels:    stg.Labels,
 		TimeStart: stg.TimeStart,
 		TimeEnd:   stg.TimeEnd,
+
+		CreatedAt: stg.CreatedAt,
+		UpdatedAt: stg.UpdatedAt,
 	}
 }
 

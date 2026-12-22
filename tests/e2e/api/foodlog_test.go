@@ -188,7 +188,7 @@ func Test_CRUD_Logs(xt *testing.T) {
 		stored, err = clnt.GetFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
 		require.NoError(t, err)
 
-		assert.Equal(t, 404, stored.StatusCode())
+		assert.Equal(t, 410, stored.StatusCode())
 
 		deleted, err = clnt.DeleteFoodLogWithResponse(t.Context(), testItemId, hdr_addr(hdrs))
 		require.NoError(t, err)

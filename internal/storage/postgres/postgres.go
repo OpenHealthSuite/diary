@@ -104,6 +104,9 @@ func (p *PostgresStorage) ExportFoodLogEntries(ctx context.Context, userID strin
 			Metrics:   map[string]float64{},
 			TimeStart: rw.TimeStart.Time,
 			TimeEnd:   rw.TimeEnd.Time,
+
+			CreatedAt: rw.CreatedAt.Time,
+			UpdatedAt: rw.UpdatedAt.Time,
 		}
 		rwm := []rawQueryMetric{}
 
@@ -155,6 +158,12 @@ func (p *PostgresStorage) GetFoodLogEntry(ctx context.Context, arg types.GetFood
 		Metrics:   map[string]float64{},
 		TimeStart: rfl.TimeStart.Time,
 		TimeEnd:   rfl.TimeEnd.Time,
+
+		CreatedAt: rfl.CreatedAt.Time,
+		UpdatedAt: rfl.UpdatedAt.Time,
+	}
+	if rfl.DeletedAt.Valid {
+		res.DeletedAt = &rfl.DeletedAt.Time
 	}
 
 	for _, m := range mtrcs {
@@ -223,6 +232,8 @@ func (p *PostgresStorage) QueryFoodLogEntries(ctx context.Context, arg types.Que
 			Metrics:   map[string]float64{},
 			TimeStart: rw.TimeStart.Time,
 			TimeEnd:   rw.TimeEnd.Time,
+			CreatedAt: rw.CreatedAt.Time,
+			UpdatedAt: rw.UpdatedAt.Time,
 		}
 		rwm := []rawQueryMetric{}
 

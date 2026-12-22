@@ -294,6 +294,8 @@ paths:
                 $ref: '#/components/schemas/FoodLogEntry'
         "404":
           $ref: '#/components/responses/NotFound'
+        "410":
+          $ref: '#/components/responses/Gone'
         "500":
           $ref: '#/components/responses/UnexpectedError'
     put:
@@ -324,6 +326,8 @@ paths:
           description: Bad request
         "404":
           $ref: '#/components/responses/NotFound'
+        "410":
+          $ref: '#/components/responses/Gone'
         "500":
           $ref: '#/components/responses/UnexpectedError'
     delete:
@@ -384,6 +388,12 @@ components:
         text/html:
           schema:
             type: string
+    Gone:
+      description: the resource has been deleted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     UnexpectedError:
       description: unexpected error
       content:
@@ -461,6 +471,8 @@ components:
         - labels
         - metrics
         - time
+        - createdAt
+        - updatedAt
       properties:
         id:
           type: string
@@ -477,6 +489,12 @@ components:
             type: number
         time:
           $ref: '#/components/schemas/TimeRange'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     CreateFoodLogEntry:
       type: object
       required:

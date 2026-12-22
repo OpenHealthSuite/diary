@@ -56,6 +56,9 @@ func (g *ApiState) QueryFoodLogs(w http.ResponseWriter, r *http.Request, params 
 				End:   e.TimeEnd,
 			},
 			Metrics: e.Metrics,
+
+			CreatedAt: e.CreatedAt,
+			UpdatedAt: e.UpdatedAt,
 		})
 	}
 	writeJSON(w, http.StatusOK, resp)

@@ -116,6 +116,9 @@ func (p *Sqlite3Storage) ExportFoodLogEntries(ctx context.Context, userID string
 			Metrics:   map[string]float64{},
 			TimeStart: rw.TimeStart,
 			TimeEnd:   rw.TimeEnd,
+
+			CreatedAt: rw.CreatedAt,
+			UpdatedAt: rw.UpdatedAt,
 		}
 		rwm := []rawQueryMetric{}
 		err = json.Unmarshal([]byte(rw.Metrics.(string)), &rwm)
@@ -174,6 +177,14 @@ func (p *Sqlite3Storage) GetFoodLogEntry(ctx context.Context, arg types.GetFoodL
 		Metrics:   map[string]float64{},
 		TimeStart: rfl.TimeStart,
 		TimeEnd:   rfl.TimeEnd,
+
+		CreatedAt: rfl.CreatedAt,
+		UpdatedAt: rfl.UpdatedAt,
+	}
+
+	if rfl.DeletedAt != nil {
+		tm := rfl.DeletedAt.(time.Time)
+		res.DeletedAt = &tm
 	}
 
 	for _, m := range mtrcs {
@@ -250,6 +261,9 @@ func (p *Sqlite3Storage) QueryFoodLogEntries(ctx context.Context, arg types.Quer
 			Metrics:   map[string]float64{},
 			TimeStart: rw.TimeStart,
 			TimeEnd:   rw.TimeEnd,
+
+			CreatedAt: rw.CreatedAt,
+			UpdatedAt: rw.UpdatedAt,
 		}
 		rwm := []rawQueryMetric{}
 
@@ -332,6 +346,7 @@ func (p *Sqlite3Storage) UpdateFoodLogEntry(ctx context.Context, arg types.Updat
 func SetupSqlite(cfg *config.ServerConfiguration) (types.Storage, error) {
 
 	db, err := sql.Open("sqlite", cfg.SqliteFile)
+
 	if err != nil {
 		return nil, err
 	}
@@ -353,8 +368,8 @@ func SetupSqlite(cfg *config.ServerConfiguration) (types.Storage, error) {
 		if err != nil {
 			return nil, err
 		}
-
-		if rows.Scan() == nil {
+		id := ""
+		if rows.Scan(&id) == nil && id == migration[0] {
 			// already done, just continue
 			log.Debug().Any("migrationindex", migration[0]).Msg("migration already done")
 			continue
