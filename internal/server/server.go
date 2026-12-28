@@ -9,7 +9,6 @@ import (
 
 	"github.com/openhealthsuite/diary/internal/api"
 	"github.com/openhealthsuite/diary/internal/auth"
-	"github.com/openhealthsuite/diary/internal/charts"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
@@ -93,12 +92,7 @@ func (sts *ServerState) setupHttpServer() error {
 		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
 
-	err := charts.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
-	if err != nil {
-		return err
-	}
-
-	err = api.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
+	err := api.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
 
 	if err != nil {
 		return err
