@@ -32,6 +32,7 @@ emulator:
 
 android:
 	mkdir -p dist
+	rsvg-convert -w 1024 -h 1024 $(LOGO) -o cmd/android/logo.png
 	rsvg-convert -w 341 -h 341 $(LOGO) | magick - -background white -gravity center -extent 512x512 dist/appicon.png
 	$(GOGIO) -target android -arch $(ARCH) -appid $(APP_ID) -name $(APP_NAME) -version $(APP_VERSION) -icon dist/appicon.png -o dist/android.apk github.com/openhealthsuite/diary/cmd/android
 

@@ -1,15 +1,27 @@
 package main
 
 import (
-	"image/color"
+	"bytes"
+	_ "embed"
+	"image"
+	_ "image/png"
 	"log"
 	"os"
 
 	"gioui.org/app"
+	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/text"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
+	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
+
+//go:embed logo.png
+var logoPNG []byte
+
+const logoPX = 1024
+const logoDP = 160
 
 func main() {
 	go func() {
@@ -25,30 +37,43 @@ func main() {
 
 func run(window *app.Window) error {
 	theme := material.NewTheme()
+	logo, err := loadLogo()
+	if err != nil {
+		return err
+	}
 	var ops op.Ops
 	for {
 		switch e := window.Event().(type) {
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:
-			// This graphics context is used for managing the rendering state.
 			gtx := app.NewContext(&ops, e)
-
-			// Define an large label with an appropriate text:
-			title := material.H1(theme, "Hello, Gio")
-
-			// Change the color of the label.
-			maroon := color.NRGBA{R: 127, G: 0, B: 0, A: 255}
-			title.Color = maroon
-
-			// Change the position of the label.
-			title.Alignment = text.Middle
-
-			// Draw the label to the graphics context.
-			title.Layout(gtx)
-
-			// Pass the drawing operations to the GPU.
+			layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{
+					Axis:      layout.Vertical,
+					Alignment: layout.Middle,
+					Gap:       gtx.Dp(unit.Dp(16)),
+				}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return widget.Image{Src: logo, Scale: float32(logoDP) / logoPX}.Layout(gtx)
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return material.H1(theme, "Diary").Layout(gtx)
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return material.H3(theme, "Build in Progress").Layout(gtx)
+					}),
+				)
+			})
 			e.Frame(gtx.Ops)
 		}
 	}
+}
+
+func loadLogo() (paint.ImageOp, error) {
+	img, _, err := image.Decode(bytes.NewReader(logoPNG))
+	if err != nil {
+		return paint.ImageOp{}, err
+	}
+	return paint.NewImageOp(img), nil
 }
