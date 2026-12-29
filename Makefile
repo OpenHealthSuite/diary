@@ -1,4 +1,4 @@
-.PHONY: all watchandroid emulator buildandload
+.PHONY: all watchandroid emulator android buildandload
 
 all: build
 
@@ -18,9 +18,11 @@ export ANDROID_HOME
 GOGIO ?= $(HOME)/go/bin/gogio
 ADB ?= $(ANDROID_HOME)/platform-tools/adb
 AVD ?= android36
-APP_ID ?= org.openhealthsuite.diary
+APP_ID ?= com.openhealthsuite.diary
 APP_NAME ?= Diary
 LOGO ?= assets/ofd_logo.svg
+ARCH ?= amd64
+APP_VERSION ?= 1.0.0.1
 
 watchandroid:
 	gow run cmd/android/main.go
@@ -28,8 +30,10 @@ watchandroid:
 emulator:
 	$(ANDROID_HOME)/emulator/emulator -avd $(AVD)
 
-buildandload:
+android:
 	mkdir -p dist
 	rsvg-convert -w 341 -h 341 $(LOGO) | magick - -background white -gravity center -extent 512x512 dist/appicon.png
-	$(GOGIO) -target android -arch amd64 -appid $(APP_ID) -name $(APP_NAME) -icon dist/appicon.png -o dist/android.apk github.com/openhealthsuite/diary/cmd/android
+	$(GOGIO) -target android -arch $(ARCH) -appid $(APP_ID) -name $(APP_NAME) -version $(APP_VERSION) -icon dist/appicon.png -o dist/android.apk github.com/openhealthsuite/diary/cmd/android
+
+buildandload: android
 	$(ADB) install -r dist/android.apk

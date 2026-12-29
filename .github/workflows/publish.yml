@@ -28,6 +28,32 @@ jobs:
         with:
           prerelease: false
 
+  publish-android:
+    needs:
+      - publish-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26"
+          cache: true
+          cache-dependency-path: 'go.sum'
+      - name: Install icon tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin imagemagick
+      - name: Install gogio
+        run: go install gioui.org/cmd/gogio@v0.10.3
+      - name: Build APK
+        env:
+          TAG: ${{ github.ref_name }}
+        run: make android ARCH=arm64,amd64 APP_VERSION="${TAG#v}.${GITHUB_RUN_NUMBER}"
+      - name: Attach APK to release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: dist/android.apk
+
   update-manifests:
     needs:
       - publish

@@ -54,10 +54,10 @@ Manual equivalents:
 
 ```sh
 rsvg-convert -w 512 -h 512 assets/ofd_logo.svg -o dist/appicon.png
-gogio -target android -arch amd64 -appid org.openhealthsuite.diary -name Diary \
+gogio -target android -arch amd64 -appid com.openhealthsuite.diary -name Diary \
     -icon dist/appicon.png -o dist/android.apk github.com/openhealthsuite/diary/cmd/android
 adb install -r dist/android.apk
-adb shell monkey -p org.openhealthsuite.diary -c android.intent.category.LAUNCHER 1
+adb shell monkey -p com.openhealthsuite.diary -c android.intent.category.LAUNCHER 1
 emulator -avd android36
 ```
 
@@ -66,7 +66,7 @@ emulator -avd android36
 - `-arch` takes **GOARCH** names: `amd64` (not "x86_64"), `arm64`, `arm`, `386`.
   `buildandload` targets `amd64` to match the local x86_64 emulator; use
   `-arch arm64` for physical devices, or drop `-arch` to build all ABIs (slower).
-- The app ID is pinned to `org.openhealthsuite.diary` via `-appid` in the
+- The app ID is pinned to `com.openhealthsuite.diary` via `-appid` in the
   Makefile (`APP_ID ?= ...`, override as needed). Without it gogio derives a
   poor one (`com.github.android`) from the module path.
 - The launcher name (`APP_NAME`, via gogio `-name`) and icon are set in the
