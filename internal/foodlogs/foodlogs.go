@@ -2,11 +2,17 @@ package foodlogs
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"time"
 
 	"github.com/google/uuid"
 	storage "github.com/openhealthsuite/diary/internal/storage/types"
+)
+
+var (
+	ErrNotFound = errors.New("food log entry not found")
+	ErrDeleted  = errors.New("food log entry deleted")
 )
 
 type UserFoodLog struct {
@@ -20,6 +26,14 @@ type UserFoodLog struct {
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type UserFoodLogUpdate struct {
+	Name      *string
+	Metrics   *map[string]float64
+	Labels    *[]string
+	TimeStart *time.Time
+	TimeEnd   *time.Time
 }
 
 func FromStorage(stg storage.UserFoodlogentry) UserFoodLog {
@@ -37,26 +51,14 @@ func FromStorage(stg storage.UserFoodlogentry) UserFoodLog {
 	}
 }
 
-func ToStorage(ufl UserFoodLog) (*storage.UserFoodlogentry, error) {
-	uuid, err := uuid.Parse(ufl.ID)
-	if err != nil {
-		return nil, err
-	}
-	return &storage.UserFoodlogentry{
-		ID:        uuid,
-		UserID:    ufl.UserID,
-		Name:      ufl.Name,
-		Metrics:   ufl.Metrics,
-		Labels:    ufl.Labels,
-		TimeStart: ufl.TimeStart,
-		TimeEnd:   ufl.TimeEnd,
-	}, nil
-}
-
 type FoodLogService interface {
 	// Gets logs for a single day
 	GetLogsForDate(c context.Context, userId string, date time.Time) ([]UserFoodLog, error)
 	GetLogsBetweenDateTimes(c context.Context, userId string, sd, ed time.Time) ([]UserFoodLog, error)
+
+	GetLog(c context.Context, userId string, id string) (*UserFoodLog, error)
+	UpdateLog(c context.Context, userId string, id string, update UserFoodLogUpdate) error
+	DeleteLog(c context.Context, userId string, id string) error
 }
 
 type internalFoodLogService struct {
@@ -69,6 +71,102 @@ func NewFoodLogService(strg storage.Storage) (FoodLogService, error) {
 	}, nil
 }
 
+func mapStorageError(err error) error {
+	if errors.Is(err, storage.ErrNotFound) {
+		return ErrNotFound
+	}
+	return err
+}
+
+// GetLog implements [FoodLogService].
+func (sts *internalFoodLogService) GetLog(c context.Context, userId string, id string) (*UserFoodLog, error) {
+	uuid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, err
+	}
+	entry, err := sts.storage.GetFoodLogEntry(c, storage.GetFoodLogEntryParams{
+		UserID: userId,
+		ID:     uuid,
+	})
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+
+	if entry.DeletedAt != nil {
+		return nil, ErrDeleted
+	}
+
+	ffl := FromStorage(*entry)
+
+	return &ffl, nil
+}
+
+// UpdateLog implements [FoodLogService].
+func (sts *internalFoodLogService) UpdateLog(c context.Context, userId string, id string, update UserFoodLogUpdate) error {
+	uuid, err := uuid.Parse(id)
+	if err != nil {
+		return err
+	}
+	entry, err := sts.storage.GetFoodLogEntry(c, storage.GetFoodLogEntryParams{
+		UserID: userId,
+		ID:     uuid,
+	})
+	if err != nil {
+		return mapStorageError(err)
+	}
+
+	if entry.DeletedAt != nil {
+		return ErrDeleted
+	}
+
+	name := entry.Name
+	if update.Name != nil {
+		name = *update.Name
+	}
+	labels := entry.Labels
+	if update.Labels != nil {
+		labels = *update.Labels
+	}
+	tsStart := entry.TimeStart
+	if update.TimeStart != nil {
+		tsStart = *update.TimeStart
+	}
+	tsEnd := entry.TimeEnd
+	if update.TimeEnd != nil {
+		tsEnd = *update.TimeEnd
+	}
+
+	metrics := entry.Metrics
+	if update.Metrics != nil {
+		metrics = *update.Metrics
+	}
+
+	if err := sts.storage.UpdateFoodLogEntry(c, storage.UpdateFoodLogEntryParams{
+		UserID:    userId,
+		ID:        uuid,
+		Name:      name,
+		Labels:    labels,
+		TimeStart: tsStart,
+		TimeEnd:   tsEnd,
+		Metrics:   metrics,
+	}); err != nil {
+		return mapStorageError(err)
+	}
+	return nil
+}
+
+// DeleteLog implements [FoodLogService].
+func (sts *internalFoodLogService) DeleteLog(c context.Context, userId string, id string) error {
+	uuid, err := uuid.Parse(id)
+	if err != nil {
+		return err
+	}
+	return sts.storage.DeleteFoodLogEntry(c, storage.DeleteFoodLogEntryParams{
+		UserID: userId,
+		ID:     uuid,
+	})
+}
+
 func (sts *internalFoodLogService) GetLogsForDate(c context.Context, userId string, date time.Time) ([]UserFoodLog, error) {
 	startDate := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
 	endDate := startDate.AddDate(0, 0, 1)
@@ -79,7 +177,7 @@ func (sts *internalFoodLogService) GetLogsForDate(c context.Context, userId stri
 		TimeEnd:   endDate,
 	})
 	if err != nil {
-		return []UserFoodLog{}, nil
+		return nil, err
 	}
 
 	var result []UserFoodLog
@@ -104,7 +202,7 @@ func (sts *internalFoodLogService) GetLogsBetweenDateTimes(c context.Context, us
 		TimeEnd:   ed,
 	})
 	if err != nil {
-		return []UserFoodLog{}, nil
+		return nil, err
 	}
 
 	var result []UserFoodLog
