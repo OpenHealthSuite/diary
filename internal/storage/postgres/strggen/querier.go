@@ -19,7 +19,6 @@ type Querier interface {
 	ExportFoodLogEntries(ctx context.Context, userID string) ([]ExportFoodLogEntriesRow, error)
 	GetFoodLogEntry(ctx context.Context, arg GetFoodLogEntryParams) (UserFoodlogentry, error)
 	GetFoodLogEntryMetrics(ctx context.Context, arg GetFoodLogEntryMetricsParams) ([]GetFoodLogEntryMetricsRow, error)
-	GetTestData(ctx context.Context) (*string, error)
 	// Storage functions for user config
 	GetUserConfig(ctx context.Context, arg GetUserConfigParams) (UserConfig, error)
 	PurgeFoodLogEntries(ctx context.Context, userID string) error

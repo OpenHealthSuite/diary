@@ -13,7 +13,7 @@ import (
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
 	"github.com/openhealthsuite/diary/internal/storage"
-	strgtyp "github.com/openhealthsuite/diary/internal/storage/types"
+	"github.com/openhealthsuite/diary/internal/userconfig"
 	"github.com/rs/zerolog/log"
 )
 
@@ -34,11 +34,15 @@ func NewServer(cfg *config.ServerConfiguration) (DiaryServer, error) {
 	if err != nil {
 		return nil, err
 	}
+	cfgSvc, err := userconfig.NewUserConfigService(strg)
+	if err != nil {
+		return nil, err
+	}
 	sts := &ServerState{
-		Config:   cfg,
-		storage:  strg,
-		metrics:  mtr,
-		foodlogs: lgs,
+		Config:     cfg,
+		metrics:    mtr,
+		foodlogs:   lgs,
+		userConfig: cfgSvc,
 	}
 	err = sts.setupAuth()
 	if err != nil {
@@ -92,7 +96,7 @@ func (sts *ServerState) setupHttpServer() error {
 		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
 
-	err := api.Setup(sts.Config, sts.storage, sts.metrics, sts.foodlogs, mux)
+	err := api.Setup(sts.Config, sts.metrics, sts.foodlogs, sts.userConfig, mux)
 
 	if err != nil {
 		return err
@@ -126,10 +130,10 @@ func recoveryMiddleware(next http.Handler) http.Handler {
 }
 
 type ServerState struct {
-	Config   *config.ServerConfiguration
-	storage  strgtyp.Storage
-	metrics  metrics.MetricsProvider
-	foodlogs foodlogs.FoodLogService
+	Config     *config.ServerConfiguration
+	metrics    metrics.MetricsProvider
+	foodlogs   foodlogs.FoodLogService
+	userConfig userconfig.UserConfigService
 
 	auth       auth.Authenticator
 	httpServer *http.Server

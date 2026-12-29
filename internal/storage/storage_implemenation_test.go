@@ -97,12 +97,6 @@ func Test_StorageImplementations(xt *testing.T) {
 		strg := imp.strg
 		defer imp.clnup()
 		xt.Run(imp.name, func(t *testing.T) {
-			t.Run("Can get test data", func(t *testing.T) {
-				res, err := strg.GetTestData(ctx)
-				require.NoError(t, err)
-				assert.Equal(t, "Database is Live", *res)
-			})
-
 			t.Run("CRUD of log", func(t *testing.T) {
 				userid := "jimbloggs"
 				ts := mustParseTime("2006-01-02 15:04:05", "2020-11-12 08:00:00")

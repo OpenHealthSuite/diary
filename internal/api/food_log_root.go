@@ -10,7 +10,6 @@ import (
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/auth"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
-	"github.com/openhealthsuite/diary/internal/storage/types"
 )
 
 // QueryFoodLogs implements generated.ServerInterface.
@@ -125,8 +124,7 @@ func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request, params 
 	}
 	userId := *uidptr
 
-	id, err := g.Storage.CreateFoodLogEntry(r.Context(), types.CreateFoodLogEntryParams{
-		UserID:    userId,
+	id, err := g.FoodLogs.CreateLog(r.Context(), userId, foodlogs.UserFoodLog{
 		Name:      req.Name,
 		Labels:    req.Labels,
 		TimeStart: req.Time.Start,
@@ -138,7 +136,7 @@ func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request, params 
 		return
 	}
 
-	writeText(w, http.StatusOK, id.String())
+	writeText(w, http.StatusOK, id)
 }
 
 func (sts *ApiState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
@@ -194,8 +192,7 @@ func (sts *ApiState) handleCreateLog(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	_, err = sts.Storage.CreateFoodLogEntry(r.Context(), types.CreateFoodLogEntryParams{
-		UserID:    userId,
+	_, err = sts.FoodLogs.CreateLog(r.Context(), userId, foodlogs.UserFoodLog{
 		Name:      name,
 		Labels:    []string{},
 		TimeStart: startTime,

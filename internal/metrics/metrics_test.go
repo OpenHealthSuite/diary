@@ -53,23 +53,72 @@ func TestMetrics(xt *testing.T) {
 		assert.Equal(t, mtrcs, *dlf)
 	})
 
-	xt.Run("Save and get", func(t *testing.T) {
+	xt.Run("CreateMetric derives the key and appends the priority", func(t *testing.T) {
 		userid := uuid.NewString()
 
-		mtrcs := metrics.MetricsConfig{
-			"wooooooooo": metrics.MetricConfig{
-				Label:    "Mandelin",
-				Priority: 4,
-			},
-		}
+		require.NoError(t, mcn.CreateMetric(t.Context(), userid, "My New Metric"))
 
-		err := mcn.UpdateUserMetrics(t.Context(), userid, mtrcs)
-
+		mtrcs, err := mcn.GetUserMetrics(t.Context(), userid)
 		require.NoError(t, err)
+		assert.Equal(t, metrics.MetricConfig{
+			Label:    "My New Metric",
+			Priority: 1,
+		}, (*mtrcs)["my_new_metric"])
+		assert.Equal(t, metrics.MetricConfig{Label: "Calories", Priority: 0}, (*mtrcs)["calories"])
+		assert.Len(t, *mtrcs, 2)
+	})
 
-		dlf, err := mcn.GetUserMetrics(t.Context(), userid)
+	xt.Run("CreateMetric on an existing key overwrites the label and bumps the priority", func(t *testing.T) {
+		userid := uuid.NewString()
+		storeMetrics(t, tsg, userid, metrics.MetricsConfig{
+			"calories": {Label: "Old Label", Priority: 5},
+		})
+
+		require.NoError(t, mcn.CreateMetric(t.Context(), userid, "Calories"))
+
+		mtrcs, err := mcn.GetUserMetrics(t.Context(), userid)
 		require.NoError(t, err)
-		assert.Equal(t, mtrcs, *dlf)
+		assert.Equal(t, metrics.MetricsConfig{
+			"calories": {Label: "Calories", Priority: 6},
+		}, *mtrcs)
+	})
+
+	xt.Run("UpdateMetricLabel updates an existing key and no-ops an absent one", func(t *testing.T) {
+		userid := uuid.NewString()
+		storeMetrics(t, tsg, userid, metrics.MetricsConfig{
+			"watcher": {Label: "WooHoo", Priority: 3},
+			"other":   {Label: "Other", Priority: 1},
+		})
+
+		require.NoError(t, mcn.UpdateMetricLabel(t.Context(), userid, "watcher", "Renamed"))
+		require.NoError(t, mcn.UpdateMetricLabel(t.Context(), userid, "absent", "Whatever"))
+
+		mtrcs, err := mcn.GetUserMetrics(t.Context(), userid)
+		require.NoError(t, err)
+		assert.Equal(t, metrics.MetricsConfig{
+			"watcher": {Label: "Renamed", Priority: 3},
+			"other":   {Label: "Other", Priority: 1},
+		}, *mtrcs)
+	})
+
+	xt.Run("DeleteMetric removes an existing key and no-ops an absent one", func(t *testing.T) {
+		userid := uuid.NewString()
+		storeMetrics(t, tsg, userid, metrics.MetricsConfig{
+			"watcher": {Label: "WooHoo", Priority: 3},
+		})
+
+		require.NoError(t, mcn.DeleteMetric(t.Context(), userid, "watcher"))
+		require.NoError(t, mcn.DeleteMetric(t.Context(), userid, "absent"))
+
+		mtrcs, err := mcn.GetUserMetrics(t.Context(), userid)
+		require.NoError(t, err)
+		assert.Equal(t, metrics.MetricsConfig{}, *mtrcs)
+	})
+
+	xt.Run("Mutations never touch the shared default config", func(t *testing.T) {
+		assert.Equal(t, metrics.MetricsConfig{
+			"calories": {Label: "Calories", Priority: 0},
+		}, metrics.DefaultMetrics)
 	})
 
 	xt.Run("Top Metric", func(t *testing.T) {
@@ -98,4 +147,16 @@ func TestMetrics(xt *testing.T) {
 		assert.Equal(t, "zero", tp.Key)
 		assert.Equal(t, "Zero", tp.Label)
 	})
+}
+
+func storeMetrics(t *testing.T, strg types.Storage, userid string, mtrcs metrics.MetricsConfig) {
+	t.Helper()
+	bts, err := json.Marshal(mtrcs)
+	require.NoError(t, err)
+	err = strg.StoreUserConfig(t.Context(), types.StoreUserConfigParams{
+		UserID:      userid,
+		ID:          "metrics",
+		ConfigValue: bts,
+	})
+	require.NoError(t, err)
 }

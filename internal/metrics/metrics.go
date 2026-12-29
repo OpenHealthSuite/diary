@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strings"
 
 	"github.com/openhealthsuite/diary/internal/storage/types"
 	storage "github.com/openhealthsuite/diary/internal/storage/types"
@@ -21,7 +22,9 @@ type MetricsConfig map[string]MetricConfig
 
 type MetricsProvider interface {
 	GetUserMetrics(ctx context.Context, user_id string) (*MetricsConfig, error)
-	UpdateUserMetrics(ctx context.Context, user_id string, metrics MetricsConfig) error
+	UpdateMetricLabel(ctx context.Context, user_id string, key string, label string) error
+	CreateMetric(ctx context.Context, user_id string, label string) error
+	DeleteMetric(ctx context.Context, user_id string, key string) error
 	GetTopMetric(metrics MetricsConfig) *TopMetric
 }
 
@@ -60,9 +63,73 @@ func (i *internalMetricsProvider) GetUserMetrics(ctx context.Context, user_id st
 	return &metrics, nil
 }
 
-// UpdateUserMetrics implements [MetricsProvider].
-func (i *internalMetricsProvider) UpdateUserMetrics(ctx context.Context, user_id string, metrics MetricsConfig) error {
+// UpdateMetricLabel implements [MetricsProvider].
+func (i *internalMetricsProvider) UpdateMetricLabel(ctx context.Context, user_id string, key string, label string) error {
+	metrics, err := i.GetUserMetrics(ctx, user_id)
+	if err != nil {
+		return err
+	}
 
+	updated := copyMetrics(*metrics)
+	if cfg, exists := updated[key]; exists {
+		cfg.Label = label
+		updated[key] = cfg
+		return i.storeMetrics(ctx, user_id, updated)
+	}
+	return nil
+}
+
+// CreateMetric implements [MetricsProvider].
+func (i *internalMetricsProvider) CreateMetric(ctx context.Context, user_id string, label string) error {
+	metrics, err := i.GetUserMetrics(ctx, user_id)
+	if err != nil {
+		return err
+	}
+
+	updated := copyMetrics(*metrics)
+
+	key := strings.ToLower(strings.ReplaceAll(label, " ", "_"))
+
+	maxPriority := 0
+	for _, m := range updated {
+		if m.Priority > maxPriority {
+			maxPriority = m.Priority
+		}
+	}
+
+	updated[key] = MetricConfig{
+		Label:    label,
+		Priority: maxPriority + 1,
+	}
+
+	return i.storeMetrics(ctx, user_id, updated)
+}
+
+// DeleteMetric implements [MetricsProvider].
+func (i *internalMetricsProvider) DeleteMetric(ctx context.Context, user_id string, key string) error {
+	metrics, err := i.GetUserMetrics(ctx, user_id)
+	if err != nil {
+		return err
+	}
+
+	if _, exists := (*metrics)[key]; !exists {
+		return nil
+	}
+
+	updated := copyMetrics(*metrics)
+	delete(updated, key)
+	return i.storeMetrics(ctx, user_id, updated)
+}
+
+func copyMetrics(metrics MetricsConfig) MetricsConfig {
+	updated := make(MetricsConfig, len(metrics))
+	for k, v := range metrics {
+		updated[k] = v
+	}
+	return updated
+}
+
+func (i *internalMetricsProvider) storeMetrics(ctx context.Context, user_id string, metrics MetricsConfig) error {
 	data, err := json.Marshal(metrics)
 	if err != nil {
 		return err

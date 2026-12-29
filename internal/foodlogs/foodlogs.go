@@ -2,7 +2,10 @@ package foodlogs
 
 import (
 	"context"
+	"encoding/csv"
+	"encoding/json"
 	"errors"
+	"os"
 	"sort"
 	"time"
 
@@ -56,9 +59,12 @@ type FoodLogService interface {
 	GetLogsForDate(c context.Context, userId string, date time.Time) ([]UserFoodLog, error)
 	GetLogsBetweenDateTimes(c context.Context, userId string, sd, ed time.Time) ([]UserFoodLog, error)
 
+	CreateLog(c context.Context, userId string, entry UserFoodLog) (string, error)
 	GetLog(c context.Context, userId string, id string) (*UserFoodLog, error)
 	UpdateLog(c context.Context, userId string, id string, update UserFoodLogUpdate) error
 	DeleteLog(c context.Context, userId string, id string) error
+	ExportLogs(c context.Context, userId string) (*os.File, error)
+	PurgeLogs(c context.Context, userId string) error
 }
 
 type internalFoodLogService struct {
@@ -76,6 +82,22 @@ func mapStorageError(err error) error {
 		return ErrNotFound
 	}
 	return err
+}
+
+// CreateLog implements [FoodLogService].
+func (sts *internalFoodLogService) CreateLog(c context.Context, userId string, entry UserFoodLog) (string, error) {
+	id, err := sts.storage.CreateFoodLogEntry(c, storage.CreateFoodLogEntryParams{
+		UserID:    userId,
+		Name:      entry.Name,
+		Labels:    entry.Labels,
+		TimeStart: entry.TimeStart,
+		TimeEnd:   entry.TimeEnd,
+		Metrics:   entry.Metrics,
+	})
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
 }
 
 // GetLog implements [FoodLogService].
@@ -165,6 +187,60 @@ func (sts *internalFoodLogService) DeleteLog(c context.Context, userId string, i
 		UserID: userId,
 		ID:     uuid,
 	})
+}
+
+// ExportLogs implements [FoodLogService].
+func (sts *internalFoodLogService) ExportLogs(c context.Context, userId string) (*os.File, error) {
+	entries, err := sts.storage.ExportFoodLogEntries(c, userId)
+	if err != nil {
+		return nil, err
+	}
+
+	file, err := os.CreateTemp("", "foodlogs-export-*.csv")
+	if err != nil {
+		return nil, err
+	}
+
+	if err := writeExportCSV(file, entries); err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return nil, err
+	}
+
+	if _, err := file.Seek(0, 0); err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return nil, err
+	}
+	return file, nil
+}
+
+func writeExportCSV(file *os.File, entries []storage.UserFoodlogentry) error {
+	writer := csv.NewWriter(file)
+	if err := writer.Write([]string{"id", "name", "timeStart", "timeEnd", "metrics", "labels"}); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		metricsJSON, _ := json.Marshal(entry.Metrics)
+		labelsJSON, _ := json.Marshal(entry.Labels)
+		if err := writer.Write([]string{
+			entry.ID.String(),
+			entry.Name,
+			entry.TimeStart.Format("2006-01-02T15:04:05Z"),
+			entry.TimeEnd.Format("2006-01-02T15:04:05Z"),
+			string(metricsJSON),
+			string(labelsJSON),
+		}); err != nil {
+			return err
+		}
+	}
+	writer.Flush()
+	return writer.Error()
+}
+
+// PurgeLogs implements [FoodLogService].
+func (sts *internalFoodLogService) PurgeLogs(c context.Context, userId string) error {
+	return sts.storage.PurgeFoodLogEntries(c, userId)
 }
 
 func (sts *internalFoodLogService) GetLogsForDate(c context.Context, userId string, date time.Time) ([]UserFoodLog, error) {

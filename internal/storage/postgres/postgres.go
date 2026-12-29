@@ -26,11 +26,6 @@ type PostgresStorage struct {
 	Querier strggen.Querier
 }
 
-// GetTestData implements [types.Storage].
-func (p *PostgresStorage) GetTestData(ctx context.Context) (*string, error) {
-	return p.Querier.GetTestData(ctx)
-}
-
 func rollbacker(tx pgx.Tx) {
 	err := tx.Rollback(context.Background())
 	if err != nil && err != pgx.ErrTxClosed {

@@ -9,8 +9,6 @@ import (
 )
 
 type Storage interface {
-	GetTestData(ctx context.Context) (*string, error)
-
 	CreateFoodLogEntry(ctx context.Context, arg CreateFoodLogEntryParams) (*uuid.UUID, error)
 
 	UpdateFoodLogEntry(ctx context.Context, arg UpdateFoodLogEntryParams) error

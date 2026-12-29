@@ -2,13 +2,12 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/auth"
-	"github.com/openhealthsuite/diary/internal/metrics"
-	"github.com/openhealthsuite/diary/internal/storage/types"
+	"github.com/openhealthsuite/diary/internal/userconfig"
 )
 
 // ViewConfig implements [generated.ServerInterface].
@@ -60,20 +59,21 @@ func (srvst *ApiState) GetUserConfig(w http.ResponseWriter, r *http.Request, con
 		return
 	}
 
-	cfg, err := srvst.Storage.GetUserConfig(r.Context(), types.GetUserConfigParams{
-		UserID: userId,
-		ID:     configId,
-	})
+	value, err := srvst.UserConfig.GetUserConfig(r.Context(), userId, configId)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: "Config not found"})
+		if errors.Is(err, userconfig.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: "Config not found"})
+		} else {
+			writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
+		}
 		return
 	}
 
 	// Unmarshal config_value (JSONB) to ConfigurationValue
 	var val generated.ConfigurationValue
-	_ = val.UnmarshalJSON(cfg.ConfigValue)
+	_ = val.UnmarshalJSON(value)
 	resp := generated.Configuration{
-		Id:    cfg.ID,
+		Id:    configId,
 		Value: val,
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -105,11 +105,7 @@ func (srvst *ApiState) StoreUserConfig(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	raw, _ := val.MarshalJSON()
-	err = srvst.Storage.StoreUserConfig(r.Context(), types.StoreUserConfigParams{
-		UserID:      userId,
-		ID:          configId,
-		ConfigValue: raw,
-	})
+	err = srvst.UserConfig.StoreUserConfig(r.Context(), userId, configId, raw)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return
@@ -136,20 +132,7 @@ func (srvst *ApiState) handleSaveMetrics(w http.ResponseWriter, r *http.Request)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metricsPrt, err := srvst.Metrics.GetUserMetrics(r.Context(), *user_id)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	metrics := *metricsPrt
-
-	if cfg, exists := metrics[key]; exists {
-		cfg.Label = label
-		metrics[key] = cfg
-	}
-
-	srvst.Metrics.UpdateUserMetrics(r.Context(), *user_id, metrics)
+	srvst.Metrics.UpdateMetricLabel(r.Context(), *user_id, key, label)
 	if !tutorialMode {
 		w.Header().Set("HX-Redirect", "/config")
 	}
@@ -185,29 +168,7 @@ func (srvst *ApiState) handleCreateMetric(w http.ResponseWriter, r *http.Request
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metricsPrt, err := srvst.Metrics.GetUserMetrics(r.Context(), *user_id)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	metri := *metricsPrt
-
-	key := strings.ToLower(strings.ReplaceAll(newMetricLabel, " ", "_"))
-
-	maxPriority := 0
-	for _, m := range metri {
-		if m.Priority > maxPriority {
-			maxPriority = m.Priority
-		}
-	}
-
-	metri[key] = metrics.MetricConfig{
-		Label:    newMetricLabel,
-		Priority: maxPriority + 1,
-	}
-
-	srvst.Metrics.UpdateUserMetrics(r.Context(), *user_id, metri)
+	srvst.Metrics.CreateMetric(r.Context(), *user_id, newMetricLabel)
 	if !tutorialMode {
 		w.Header().Set("HX-Redirect", "/config")
 	}
@@ -235,17 +196,7 @@ func (srvst *ApiState) handleDeleteMetric(w http.ResponseWriter, r *http.Request
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	metricsPrt, err := srvst.Metrics.GetUserMetrics(r.Context(), *user_id)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	metrics := *metricsPrt
-
-	delete(metrics, key)
-
-	srvst.Metrics.UpdateUserMetrics(r.Context(), *user_id, metrics)
+	srvst.Metrics.DeleteMetric(r.Context(), *user_id, key)
 	if !tutorialMode {
 		w.Header().Set("HX-Redirect", "/config")
 	}

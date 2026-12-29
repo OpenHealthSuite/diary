@@ -25,11 +25,6 @@ type Sqlite3Storage struct {
 	Querier strggen.Querier
 }
 
-// GetTestData implements [types.Storage].
-func (p *Sqlite3Storage) GetTestData(ctx context.Context) (*string, error) {
-	return p.Querier.GetTestData(ctx)
-}
-
 func rollbacker(tx *sql.Tx) {
 	err := tx.Rollback()
 	if err != nil && err != sql.ErrTxDone {

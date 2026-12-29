@@ -2,7 +2,9 @@ package foodlogs_test
 
 import (
 	"context"
+	"encoding/csv"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -309,6 +311,89 @@ func Test_FoodLogService(t *testing.T) {
 
 				err = svc.DeleteLog(ctx, userid, "not-a-uuid")
 				assert.Error(t, err)
+			})
+
+			t.Run("CreateLog stores the entry and returns its id", func(t *testing.T) {
+				userid := "create-user"
+				ts := time.Date(2024, time.March, 15, 8, 0, 0, 0, time.UTC)
+				te := time.Date(2024, time.March, 15, 8, 30, 0, 0, time.UTC)
+
+				id, err := svc.CreateLog(ctx, userid, foodlogs.UserFoodLog{
+					Name:      "Breakfast",
+					Labels:    []string{"some label"},
+					TimeStart: ts,
+					TimeEnd:   te,
+					Metrics:   map[string]float64{"cals": 123},
+				})
+				require.NoError(t, err)
+				require.NotEmpty(t, id)
+
+				entry, err := svc.GetLog(ctx, userid, id)
+				require.NoError(t, err)
+				assert.Equal(t, userid, entry.UserID)
+				assert.Equal(t, "Breakfast", entry.Name)
+				assert.Equal(t, []string{"some label"}, entry.Labels)
+				assert.Equal(t, map[string]float64{"cals": 123}, entry.Metrics)
+				assert.Equal(t, ts, entry.TimeStart)
+				assert.Equal(t, te, entry.TimeEnd)
+			})
+
+			t.Run("ExportLogs writes the user's entries to a CSV file", func(t *testing.T) {
+				userid := "export-user"
+				ts := time.Date(2024, time.March, 15, 8, 0, 0, 0, time.UTC)
+				te := time.Date(2024, time.March, 15, 8, 30, 0, 0, time.UTC)
+
+				firstID := createEntry(t, ctx, imp.strg, userid, "First", ts, te, []string{"a label"}, map[string]float64{"cals": 1})
+				secondID := createEntry(t, ctx, imp.strg, userid, "Second", ts.Add(time.Hour), te.Add(time.Hour), []string{}, map[string]float64{"cals": 2})
+				createEntry(t, ctx, imp.strg, "other-user", "Not mine", ts, te, []string{}, map[string]float64{"cals": 3})
+
+				export, err := svc.ExportLogs(ctx, userid)
+				require.NoError(t, err)
+				defer export.Close()
+				defer os.Remove(export.Name())
+
+				records, err := csv.NewReader(export).ReadAll()
+				require.NoError(t, err)
+				require.Len(t, records, 3)
+				assert.Equal(t, []string{"id", "name", "timeStart", "timeEnd", "metrics", "labels"}, records[0])
+				assert.Equal(t, []string{
+					firstID,
+					"First",
+					ts.Format("2006-01-02T15:04:05Z"),
+					te.Format("2006-01-02T15:04:05Z"),
+					`{"cals":1}`,
+					`["a label"]`,
+				}, records[1])
+				assert.Equal(t, []string{
+					secondID,
+					"Second",
+					ts.Add(time.Hour).Format("2006-01-02T15:04:05Z"),
+					te.Add(time.Hour).Format("2006-01-02T15:04:05Z"),
+					`{"cals":2}`,
+					`[]`,
+				}, records[2])
+			})
+
+			t.Run("PurgeLogs empties the user's entries", func(t *testing.T) {
+				userid := "purge-user"
+				ts := time.Date(2024, time.March, 15, 8, 0, 0, 0, time.UTC)
+				te := time.Date(2024, time.March, 15, 8, 30, 0, 0, time.UTC)
+
+				createEntry(t, ctx, imp.strg, userid, "First", ts, te, []string{}, map[string]float64{"cals": 1})
+				createEntry(t, ctx, imp.strg, userid, "Second", ts.Add(time.Hour), te.Add(time.Hour), []string{}, map[string]float64{"cals": 2})
+				createEntry(t, ctx, imp.strg, "purge-other-user", "Not mine either", ts, te, []string{}, map[string]float64{"cals": 3})
+
+				require.NoError(t, svc.PurgeLogs(ctx, userid))
+
+				logs, err := svc.GetLogsBetweenDateTimes(ctx, userid, ts.Add(-time.Hour), te.Add(time.Hour))
+				require.NoError(t, err)
+				assert.Len(t, logs, 0)
+
+				otherLogs, err := svc.GetLogsBetweenDateTimes(ctx, "purge-other-user", ts.Add(-time.Hour), te.Add(time.Hour))
+				require.NoError(t, err)
+				assert.Len(t, otherLogs, 1)
+
+				require.NoError(t, svc.PurgeLogs(ctx, "never-stored-user"))
 			})
 		})
 	}
