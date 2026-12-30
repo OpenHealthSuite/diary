@@ -1,9 +1,10 @@
-package auth
+package oidc
 
 import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gorilla/securecookie"
+	"github.com/openhealthsuite/diary/internal/api/generated"
+	"github.com/openhealthsuite/diary/internal/auth/shared"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/oauth2"
@@ -35,9 +38,9 @@ type oidcAuthenticator struct {
 	providerLogoutURL string
 }
 
-func NewOidcAuthenticator(cfg *config.ServerConfiguration) (Authenticator, error) {
+func New(cfg *config.ServerConfiguration) (shared.Authenticator, error) {
 	if cfg.Oauth2ClientId == "" || cfg.Oauth2Issuer == "" {
-		return nil, ErrNoAuthConfigured
+		return nil, shared.ErrNoAuthConfigured
 	}
 	if cfg.SessionRedisUrl == "" {
 		return nil, errors.New("OPENFOODDIARY_SESSION_REDIS_URL is required for the oauth2 login flow")
@@ -126,7 +129,7 @@ func (a *oidcAuthenticator) Middleware() func(http.Handler) http.Handler {
 				return
 			}
 			if userId, ok := a.sessionUserId(r); ok {
-				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIdKey, userId)))
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), shared.UserIdKey, userId)))
 				return
 			}
 			loginRedirect(w, r)
@@ -325,4 +328,11 @@ func randomToken() (string, error) {
 func abortAuth(w http.ResponseWriter, r *http.Request, err error) {
 	log.Error().Err(err).Str("path", r.URL.Path).Msg("auth flow failed")
 	reject(w, http.StatusUnauthorized, errors.New("authentication failed"))
+}
+
+func reject(w http.ResponseWriter, status int32, err error) {
+	body, _ := json.Marshal(generated.Error{Code: status, Message: err.Error()})
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(int(status))
+	w.Write(body)
 }
