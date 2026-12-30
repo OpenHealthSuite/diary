@@ -9,6 +9,14 @@ import (
 	"time"
 )
 
+type ApiKey struct {
+	ID              string
+	UserID          string
+	Label           string
+	SaltedHashedKey string
+	Salt            string
+}
+
 type Test struct {
 	Something *string
 }

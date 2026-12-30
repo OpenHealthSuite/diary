@@ -9,6 +9,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ApiKey struct {
+	ID              uuid.UUID
+	UserID          string
+	Label           string
+	SaltedHashedKey string
+	Salt            string
+}
+
 type Test struct {
 	Something *string
 }

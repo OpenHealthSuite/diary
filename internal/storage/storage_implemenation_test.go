@@ -316,6 +316,39 @@ func Test_StorageImplementations(xt *testing.T) {
 				assert.Equal(t, *id2, exprt[0].ID)
 				assert.Equal(t, float64(234), exprt[0].Metrics["cals"])
 			})
+
+			t.Run("CRD of API Keys", func(t *testing.T) {
+				jbuserid := "jim-bob"
+				el, err := strg.ListUserApiKeys(ctx, jbuserid)
+				require.NoError(t, err)
+				assert.Len(t, el, 0)
+
+				nid, err := strg.CreateUserApiKey(ctx, jbuserid, "Somewhere", "some-hashed-salted-string", "some-salt")
+
+				require.NoError(t, err)
+				assert.NotNil(t, nid, 0)
+
+				l, err := strg.ListUserApiKeys(ctx, jbuserid)
+				require.NoError(t, err)
+				assert.Len(t, l, 1)
+				assert.Equal(t, l[0].Id, nid)
+
+				k, err := strg.GetApiKey(ctx, nid)
+				require.NoError(t, err)
+				assert.Equal(t, k.Id, nid)
+				assert.Equal(t, k.UserId, jbuserid)
+				assert.Equal(t, k.Label, "Somewhere")
+				assert.Equal(t, k.HashedSaltedKey, "some-hashed-salted-string")
+				assert.Equal(t, k.Salt, "some-salt")
+
+				err = strg.DeleteUserApiKey(ctx, jbuserid, nid)
+				require.NoError(t, err)
+
+				el, err = strg.ListUserApiKeys(ctx, jbuserid)
+				require.NoError(t, err)
+				assert.Len(t, el, 0)
+
+			})
 		})
 	}
 
