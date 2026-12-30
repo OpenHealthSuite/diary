@@ -2,3 +2,5 @@
 .env
 .sqlite
 dist
+.android.sqlite
+.android-identity

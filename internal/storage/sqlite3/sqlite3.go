@@ -15,7 +15,6 @@ import (
 	"github.com/openhealthsuite/diary/internal/storage/sqlite3/strggen"
 	"github.com/openhealthsuite/diary/internal/storage/types"
 	"github.com/rs/zerolog/log"
-	_ "modernc.org/sqlite"
 )
 
 //go:generate sqlc generate
@@ -340,7 +339,7 @@ func (p *Sqlite3Storage) UpdateFoodLogEntry(ctx context.Context, arg types.Updat
 
 func SetupSqlite(cfg *config.ServerConfiguration) (types.Storage, error) {
 
-	db, err := sql.Open("sqlite", cfg.SqliteFile)
+	db, err := sql.Open(driverName, cfg.SqliteFile)
 
 	if err != nil {
 		return nil, err
