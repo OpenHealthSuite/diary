@@ -67,6 +67,7 @@ func (s *LogsScreen) Layout(gtx layout.Context) layout.Dimensions {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return s.controlsRow(gtx)
 			}),
+			layout.Rigid(s.topMetric),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Bottom: th.Gap}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return s.logsArea(gtx)
@@ -74,6 +75,16 @@ func (s *LogsScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}),
 		)
 	})
+}
+
+func (s *LogsScreen) topMetric(gtx layout.Context) layout.Dimensions {
+	if s.state.TopMetric != nil {
+		txt := fmt.Sprintf("%.0f %s Total", s.state.TopMetricTotal, s.state.TopMetric.Label)
+		l := s.th.BoldLabel(s.th.TextHeading, txt)
+		l.Alignment = text.Middle
+		return layout.Inset{Top: s.th.Pad, Bottom: s.th.Pad}.Layout(gtx, l.Layout)
+	}
+	return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
 }
 
 func (s *LogsScreen) LayoutModal(gtx layout.Context) layout.Dimensions {
@@ -269,16 +280,7 @@ func (s *LogsScreen) logsContent(gtx layout.Context) layout.Dimensions {
 	}
 
 	children := []layout.FlexChild{}
-	if st.TopMetric != nil {
-		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			txt := fmt.Sprintf("%.0f %s Total", st.TopMetricTotal, st.TopMetric.Label)
-			l := th.BoldLabel(th.TextHeading, txt)
-			l.Alignment = text.Middle
-			return l.Layout(gtx)
-		}))
-	}
 	for i, entry := range st.Logs {
-		entry := entry
 		idx := i
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return s.logEntry(gtx, idx, entry)
