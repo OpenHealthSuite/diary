@@ -3,7 +3,7 @@ INSERT INTO api_key (id, user_id, label, salted_hashed_key, salt)
 VALUES (?, ?, ?, ?, ?)
 RETURNING id;
 
--- name: DeleteUserApiKey :exec
+-- name: DeleteUserApiKey :execrows
 DELETE FROM api_key WHERE id = ? AND user_id = ?;
 
 -- name: GetApiKeyById :one
@@ -14,4 +14,5 @@ WHERE id = ?;
 -- name: ListUserApiKeys :many
 SELECT *
 FROM api_key
-WHERE user_id = ?;
+WHERE user_id = ?
+ORDER BY created_at;

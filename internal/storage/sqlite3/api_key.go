@@ -24,11 +24,15 @@ func (p *Sqlite3Storage) CreateUserApiKey(ctx context.Context, user_id string, l
 }
 
 // DeleteUserApiKey implements [types.Storage].
-func (p *Sqlite3Storage) DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) error {
-	return p.Querier.DeleteUserApiKey(ctx, strggen.DeleteUserApiKeyParams{
+func (p *Sqlite3Storage) DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) (bool, error) {
+	rows, err := p.Querier.DeleteUserApiKey(ctx, strggen.DeleteUserApiKeyParams{
 		ID:     id.String(),
 		UserID: user_id,
 	})
+	if err != nil {
+		return false, err
+	}
+	return rows > 0, nil
 }
 
 // GetUserApiKey implements [types.Storage].
@@ -43,6 +47,7 @@ func (p *Sqlite3Storage) GetApiKey(ctx context.Context, id uuid.UUID) (*types.Ap
 		Label:           k.Label,
 		HashedSaltedKey: k.SaltedHashedKey,
 		Salt:            k.Salt,
+		CreatedAt:       k.CreatedAt,
 	}, nil
 }
 
@@ -65,6 +70,7 @@ func (p *Sqlite3Storage) ListUserApiKeys(ctx context.Context, user_id string) ([
 			Label:           k.Label,
 			HashedSaltedKey: k.SaltedHashedKey,
 			Salt:            k.Salt,
+			CreatedAt:       k.CreatedAt,
 		})
 	}
 	return resp, nil

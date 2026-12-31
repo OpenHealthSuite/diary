@@ -1,12 +1,10 @@
-package apikey
+package apikeys
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"crypto/subtle"
 	"net/http"
 
 	"github.com/google/uuid"
-
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/storage/types"
 )
@@ -18,7 +16,7 @@ type ApiKeyAuthenticator struct {
 	secret  string
 }
 
-func New(cfg *config.ServerConfiguration, strg types.Storage) *ApiKeyAuthenticator {
+func NewApiKeyAuth(cfg *config.ServerConfiguration, strg types.Storage) *ApiKeyAuthenticator {
 	return &ApiKeyAuthenticator{enabled: cfg.ApiKeyEncryptionKey != "", secret: cfg.ApiKeyEncryptionKey, strg: strg}
 }
 
@@ -51,16 +49,10 @@ func (a *ApiKeyAuthenticator) CheckForKeyId(w http.ResponseWriter, r *http.Reque
 		return nil, false
 	}
 
-	encin := EncryptValue(a.secret, key, k.Salt)
-	if encin != k.HashedSaltedKey {
+	expected := hashApiKey(a.secret, key, k.Salt)
+	if subtle.ConstantTimeCompare([]byte(expected), []byte(k.HashedSaltedKey)) != 1 {
 		return nil, false
 	}
 
 	return &k.UserId, true
-}
-
-func EncryptValue(secret, val, salt string) string {
-	hasher := sha256.New()
-	hasher.Write([]byte(secret + val + salt))
-	return hex.EncodeToString(hasher.Sum(nil))
 }

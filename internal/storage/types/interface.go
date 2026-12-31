@@ -29,7 +29,7 @@ type Storage interface {
 	CreateUserApiKey(ctx context.Context, user_id, label, hashed_salted_string, salt string) (uuid.UUID, error)
 	GetApiKey(ctx context.Context, id uuid.UUID) (*ApiKey, error)
 	ListUserApiKeys(ctx context.Context, user_id string) ([]ApiKey, error)
-	DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) error
+	DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) (bool, error)
 }
 
 var (
@@ -117,4 +117,5 @@ type ApiKey struct {
 	Label           string
 	HashedSaltedKey string
 	Salt            string
+	CreatedAt       time.Time
 }

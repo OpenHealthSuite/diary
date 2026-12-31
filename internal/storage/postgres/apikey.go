@@ -19,11 +19,15 @@ func (p *PostgresStorage) CreateUserApiKey(ctx context.Context, user_id string, 
 }
 
 // DeleteUserApiKey implements [types.Storage].
-func (p *PostgresStorage) DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) error {
-	return p.Querier.DeleteUserApiKey(ctx, strggen.DeleteUserApiKeyParams{
+func (p *PostgresStorage) DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) (bool, error) {
+	rows, err := p.Querier.DeleteUserApiKey(ctx, strggen.DeleteUserApiKeyParams{
 		ID:     id,
 		UserID: user_id,
 	})
+	if err != nil {
+		return false, err
+	}
+	return rows > 0, nil
 }
 
 // GetUserApiKey implements [types.Storage].
@@ -38,6 +42,7 @@ func (p *PostgresStorage) GetApiKey(ctx context.Context, id uuid.UUID) (*types.A
 		Label:           k.Label,
 		HashedSaltedKey: k.SaltedHashedKey,
 		Salt:            k.Salt,
+		CreatedAt:       k.CreatedAt.Time,
 	}, nil
 }
 
@@ -55,6 +60,7 @@ func (p *PostgresStorage) ListUserApiKeys(ctx context.Context, user_id string) (
 			Label:           k.Label,
 			HashedSaltedKey: k.SaltedHashedKey,
 			Salt:            k.Salt,
+			CreatedAt:       k.CreatedAt.Time,
 		})
 	}
 	return resp, nil

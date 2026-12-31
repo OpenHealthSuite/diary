@@ -15,6 +15,7 @@ type ApiKey struct {
 	Label           string
 	SaltedHashedKey string
 	Salt            string
+	CreatedAt       pgtype.Timestamp
 }
 
 type Test struct {

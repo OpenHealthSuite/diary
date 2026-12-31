@@ -13,7 +13,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gorilla/securecookie"
 	"github.com/openhealthsuite/diary/internal/api/generated"
-	"github.com/openhealthsuite/diary/internal/auth/apikey"
+	"github.com/openhealthsuite/diary/internal/apikeys"
 	"github.com/openhealthsuite/diary/internal/auth/shared"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/storage/types"
@@ -90,7 +90,7 @@ func New(cfg *config.ServerConfiguration, strg types.Storage) (shared.Authentica
 		cookieSecure:      cfg.SessionSecure,
 		maxAge:            cfg.SessionMaxAge,
 		providerLogoutURL: endSessionEndpoint(provider),
-		apikeyauth:        apikey.New(cfg, strg),
+		apikeyauth:        apikeys.NewApiKeyAuth(cfg, strg),
 	}, nil
 }
 

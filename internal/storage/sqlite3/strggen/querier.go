@@ -15,7 +15,7 @@ type Querier interface {
 	CreateUserApiKey(ctx context.Context, arg CreateUserApiKeyParams) (string, error)
 	DeleteFoodLogEntry(ctx context.Context, arg DeleteFoodLogEntryParams) error
 	DeleteFoodLogEntryMetrics(ctx context.Context, arg DeleteFoodLogEntryMetricsParams) error
-	DeleteUserApiKey(ctx context.Context, arg DeleteUserApiKeyParams) error
+	DeleteUserApiKey(ctx context.Context, arg DeleteUserApiKeyParams) (int64, error)
 	ExportFoodLogEntries(ctx context.Context, userID string) ([]ExportFoodLogEntriesRow, error)
 	GetApiKeyById(ctx context.Context, id string) (ApiKey, error)
 	GetFoodLogEntry(ctx context.Context, arg GetFoodLogEntryParams) (UserFoodlogentry, error)

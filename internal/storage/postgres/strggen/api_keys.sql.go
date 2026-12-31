@@ -36,7 +36,7 @@ func (q *Queries) CreateUserApiKey(ctx context.Context, arg CreateUserApiKeyPara
 	return id, err
 }
 
-const deleteUserApiKey = `-- name: DeleteUserApiKey :exec
+const deleteUserApiKey = `-- name: DeleteUserApiKey :execrows
 DELETE FROM api_key WHERE id = $1 AND user_id = $2
 `
 
@@ -45,13 +45,16 @@ type DeleteUserApiKeyParams struct {
 	UserID string
 }
 
-func (q *Queries) DeleteUserApiKey(ctx context.Context, arg DeleteUserApiKeyParams) error {
-	_, err := q.db.Exec(ctx, deleteUserApiKey, arg.ID, arg.UserID)
-	return err
+func (q *Queries) DeleteUserApiKey(ctx context.Context, arg DeleteUserApiKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserApiKey, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getApiKeyById = `-- name: GetApiKeyById :one
-SELECT id, user_id, label, salted_hashed_key, salt
+SELECT id, user_id, label, salted_hashed_key, salt, created_at
 FROM api_key
 WHERE id = $1
 `
@@ -65,14 +68,16 @@ func (q *Queries) GetApiKeyById(ctx context.Context, id uuid.UUID) (ApiKey, erro
 		&i.Label,
 		&i.SaltedHashedKey,
 		&i.Salt,
+		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const listUserApiKeys = `-- name: ListUserApiKeys :many
-SELECT id, user_id, label, salted_hashed_key, salt
+SELECT id, user_id, label, salted_hashed_key, salt, created_at
 FROM api_key
 WHERE user_id = $1
+ORDER BY created_at
 `
 
 func (q *Queries) ListUserApiKeys(ctx context.Context, userID string) ([]ApiKey, error) {
@@ -90,6 +95,7 @@ func (q *Queries) ListUserApiKeys(ctx context.Context, userID string) ([]ApiKey,
 			&i.Label,
 			&i.SaltedHashedKey,
 			&i.Salt,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

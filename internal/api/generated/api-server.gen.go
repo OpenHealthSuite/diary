@@ -14,6 +14,15 @@ import (
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// List user API keys
+	// (GET /api/apikeys)
+	ListUserApiKeys(w http.ResponseWriter, r *http.Request)
+	// Create user API key
+	// (POST /api/apikeys)
+	CreateUserApiKey(w http.ResponseWriter, r *http.Request)
+	// Delete user API key
+	// (DELETE /api/apikeys/{id})
+	DeleteUserApiKey(w http.ResponseWriter, r *http.Request, id string)
 	// Test endpoint
 	// (GET /api/ping)
 	TestEndpoint(w http.ResponseWriter, r *http.Request)
@@ -69,6 +78,59 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListUserApiKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListUserApiKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUserApiKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateUserApiKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateUserApiKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateUserApiKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUserApiKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUserApiKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUserApiKey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // TestEndpoint operation middleware
 func (siw *ServerInterfaceWrapper) TestEndpoint(w http.ResponseWriter, r *http.Request) {
@@ -595,6 +657,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc("GET "+options.BaseURL+"/api/apikeys", wrapper.ListUserApiKeys)
+	m.HandleFunc("POST "+options.BaseURL+"/api/apikeys", wrapper.CreateUserApiKey)
+	m.HandleFunc("DELETE "+options.BaseURL+"/api/apikeys/{id}", wrapper.DeleteUserApiKey)
 	m.HandleFunc("GET "+options.BaseURL+"/api/ping", wrapper.TestEndpoint)
 	m.HandleFunc("GET "+options.BaseURL+"/config", wrapper.ViewConfig)
 	m.HandleFunc("GET "+options.BaseURL+"/config/{configId}", wrapper.GetUserConfig)
