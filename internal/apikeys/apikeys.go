@@ -40,6 +40,7 @@ type ApiKeysService interface {
 	CreateApiKey(ctx context.Context, userID, label string) (*CreatedApiKey, error)
 	ListApiKeys(ctx context.Context, userID string) ([]ApiKeySummary, error)
 	DeleteApiKey(ctx context.Context, userID string, id uuid.UUID) error
+	Enabled() bool
 }
 
 type internalApiKeysService struct {
@@ -116,6 +117,11 @@ func (svc *internalApiKeysService) DeleteApiKey(ctx context.Context, userID stri
 		return ErrNotFound
 	}
 	return nil
+}
+
+// Enabled implements [ApiKeysService].
+func (svc *internalApiKeysService) Enabled() bool {
+	return svc.enabled
 }
 
 func newSecret() (string, error) {

@@ -30,7 +30,7 @@ func newTestState(t *testing.T) *State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := New("test-user", lgs, mtr)
+	st, err := New("test-user", lgs, mtr, filepath.Join(t.TempDir(), "server-config"), ServerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

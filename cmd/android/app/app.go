@@ -29,6 +29,12 @@ type State struct {
 	logs    foodlogs.FoodLogService
 	metrics metrics.MetricsProvider
 
+	ServerConfig     ServerConfig
+	ServerTesting    bool
+	ServerStatus     string
+	serverConfigPath string
+	serverResults    chan serverProbeResult
+
 	Page           Page
 	Version        int
 	CurrentDay     time.Time
@@ -42,13 +48,15 @@ type State struct {
 	FormErrors map[string]string
 }
 
-func New(userID string, lgs foodlogs.FoodLogService, mtr metrics.MetricsProvider) (*State, error) {
+func New(userID string, lgs foodlogs.FoodLogService, mtr metrics.MetricsProvider, serverConfigPath string, srvCfg ServerConfig) (*State, error) {
 	s := &State{
-		userID:     userID,
-		logs:       lgs,
-		metrics:    mtr,
-		CurrentDay: time.Now(),
-		FormErrors: map[string]string{},
+		userID:           userID,
+		logs:             lgs,
+		metrics:          mtr,
+		ServerConfig:     srvCfg,
+		serverConfigPath: serverConfigPath,
+		CurrentDay:       time.Now(),
+		FormErrors:       map[string]string{},
 	}
 	if err := s.refresh(context.Background()); err != nil {
 		return nil, err

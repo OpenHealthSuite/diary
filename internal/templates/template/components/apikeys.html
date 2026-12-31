@@ -1,0 +1,13 @@
+{{ define "components/config/apikeys" }}
+<div class="apikeys-config" id="apikeys-config">
+  <div class="input-row" id="apikeys-list">
+    <span>Loading API keys...</span>
+  </div>
+  <div class="input-row">
+    <input id="apikeys-new-label" placeholder="New API key label...">
+    <button type="button" id="apikeys-create-btn">Create</button>
+  </div>
+  <div class="apikeys-secret" id="apikeys-secret"></div>
+  <div class="apikeys-error" id="apikeys-error"></div>
+</div>
+{{ end }}
