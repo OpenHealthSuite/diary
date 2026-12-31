@@ -13,6 +13,7 @@ import (
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
 	"github.com/openhealthsuite/diary/internal/storage"
+	"github.com/openhealthsuite/diary/internal/storage/types"
 	"github.com/openhealthsuite/diary/internal/userconfig"
 	"github.com/rs/zerolog/log"
 )
@@ -44,7 +45,7 @@ func NewServer(cfg *config.ServerConfiguration) (DiaryServer, error) {
 		foodlogs:   lgs,
 		userConfig: cfgSvc,
 	}
-	err = sts.setupAuth()
+	err = sts.setupAuth(strg)
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +56,8 @@ func NewServer(cfg *config.ServerConfiguration) (DiaryServer, error) {
 	return sts, nil
 }
 
-func (sts *ServerState) setupAuth() error {
-	authr, err := auth.NewAuthenticator(sts.Config)
+func (sts *ServerState) setupAuth(strg types.Storage) error {
+	authr, err := auth.NewAuthenticator(sts.Config, strg)
 	if err != nil {
 		return err
 	}

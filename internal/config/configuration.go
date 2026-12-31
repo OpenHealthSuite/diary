@@ -22,6 +22,8 @@ type ServerConfiguration struct {
 
 	SignoutEndpoint string `env:"OPENFOODDIARY_LOGOUT_ENDPOINT"`
 
+	ApiKeyEncryptionKey string `env:"OPENFOODDIARY_APIKEY_ENC_KEY"`
+
 	TemplateDirectory string
 	StaticDirectory   string
 }

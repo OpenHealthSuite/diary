@@ -7,6 +7,7 @@ import (
 	"github.com/openhealthsuite/diary/internal/auth/shared"
 	"github.com/openhealthsuite/diary/internal/auth/singleuser"
 	"github.com/openhealthsuite/diary/internal/config"
+	"github.com/openhealthsuite/diary/internal/storage/types"
 )
 
 type Authenticator = shared.Authenticator
@@ -14,11 +15,11 @@ type Authenticator = shared.Authenticator
 var ErrNoAuthConfigured = shared.ErrNoAuthConfigured
 var ErrNoUserIdentification = shared.ErrNoUserIdentification
 
-func NewAuthenticator(cfg *config.ServerConfiguration) (shared.Authenticator, error) {
+func NewAuthenticator(cfg *config.ServerConfiguration, strg types.Storage) (shared.Authenticator, error) {
 	if cfg.UserId != "" {
 		return singleuser.New(cfg.UserId), nil
 	}
-	return oidc.New(cfg)
+	return oidc.New(cfg, strg)
 }
 
 func GetUserId(r *http.Request) (*string, error) {

@@ -57,6 +57,7 @@ func Test_CRUD_Logs(t *testing.T) {
 		require.NoError(tt, err)
 		sub := page.Locator("button[type='submit']").First()
 		err = sub.Click()
+		page.Reload()
 		require.NoError(tt, err)
 		tm := page.Locator(".topmetric").First()
 		tms, err := tm.TextContent()

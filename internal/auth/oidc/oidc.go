@@ -13,8 +13,10 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gorilla/securecookie"
 	"github.com/openhealthsuite/diary/internal/api/generated"
+	"github.com/openhealthsuite/diary/internal/auth/apikey"
 	"github.com/openhealthsuite/diary/internal/auth/shared"
 	"github.com/openhealthsuite/diary/internal/config"
+	"github.com/openhealthsuite/diary/internal/storage/types"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/oauth2"
 )
@@ -36,9 +38,14 @@ type oidcAuthenticator struct {
 	cookieSecure      bool
 	maxAge            int
 	providerLogoutURL string
+	apikeyauth        ApiKeyAuth
 }
 
-func New(cfg *config.ServerConfiguration) (shared.Authenticator, error) {
+type ApiKeyAuth interface {
+	CheckForKeyId(w http.ResponseWriter, r *http.Request) (*string, bool)
+}
+
+func New(cfg *config.ServerConfiguration, strg types.Storage) (shared.Authenticator, error) {
 	if cfg.Oauth2ClientId == "" || cfg.Oauth2Issuer == "" {
 		return nil, shared.ErrNoAuthConfigured
 	}
@@ -83,6 +90,7 @@ func New(cfg *config.ServerConfiguration) (shared.Authenticator, error) {
 		cookieSecure:      cfg.SessionSecure,
 		maxAge:            cfg.SessionMaxAge,
 		providerLogoutURL: endSessionEndpoint(provider),
+		apikeyauth:        apikey.New(cfg, strg),
 	}, nil
 }
 
@@ -128,6 +136,12 @@ func (a *oidcAuthenticator) Middleware() func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+
+			if userId, ok := a.apikeyauth.CheckForKeyId(w, r); ok {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), shared.UserIdKey, *userId)))
+				return
+			}
+
 			if userId, ok := a.sessionUserId(r); ok {
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), shared.UserIdKey, userId)))
 				return
