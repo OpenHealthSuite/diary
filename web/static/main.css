@@ -411,6 +411,48 @@ main {
   width: 5em;
 }
 
+/* === API Keys Configuration === */
+.apikeys-config {
+  width: 100%;
+}
+
+.apikeys-config .input-row {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0.25em 0;
+}
+
+.apikeys-config .input-row form {
+  display: contents;
+}
+
+.apikeys-config .input-row input {
+  flex: 1;
+}
+
+.apikeys-config .input-row button {
+  width: 5em;
+}
+
+.apikeys-config .apikeys-key-info {
+  flex: 1;
+}
+
+.apikeys-config .apikeys-secret {
+  width: 100%;
+  margin: 0.5em 0;
+  word-break: break-all;
+}
+
+.apikeys-config .apikeys-error {
+  width: 100%;
+  margin: 0.5em 0;
+  color: #a00000;
+}
+
 /* === Tutorial (from Tutorial.svelte) === */
 .tutorial-content {
   width: 450px;

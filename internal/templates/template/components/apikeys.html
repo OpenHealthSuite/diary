@@ -1,0 +1,42 @@
+{{ define "components/config/apikeys" }}
+<div class="config-container" id="apikeys-box">
+  <h2>API Keys</h2>
+  <div class="config-content">
+    <div class="apikeys-config" id="apikeys-config">
+      <div class="apikeys-list">
+        {{ range .ApiKeys }}
+        <div class="input-row">
+          <span class="apikeys-key-info">
+            <strong>{{ .Label }}</strong>
+            <small> - created {{ formatDate .CreatedAt }}</small>
+          </span>
+          <form hx-delete="/api/apikeys/{{ .Id }}" hx-target="#apikeys-box" hx-swap="outerHTML">
+            <button type="submit">Delete</button>
+          </form>
+        </div>
+        {{ else }}
+        <div class="input-row">
+          <span class="apikeys-key-info">No API keys yet.</span>
+        </div>
+        {{ end }}
+      </div>
+      <div class="input-row">
+        <form hx-post="/api/apikeys" hx-target="#apikeys-box" hx-swap="outerHTML">
+          <input name="label" placeholder="New API key label...">
+          <button type="submit">Create</button>
+        </form>
+      </div>
+      {{ if .SecretToExpose }}
+      <div class="apikeys-secret" id="apikeys-secret">
+        <div>Copy your new API key secret now - it is shown exactly once.</div>
+        <div>Key id: {{ .NewKeyId }}</div>
+        <code>{{ .SecretToExpose }}</code>
+      </div>
+      {{ end }}
+      {{ if .ApiKeysError }}
+      <div class="apikeys-error">{{ .ApiKeysError }}</div>
+      {{ end }}
+    </div>
+  </div>
+</div>
+{{ end }}

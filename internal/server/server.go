@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/openhealthsuite/diary/internal/api"
+	"github.com/openhealthsuite/diary/internal/apikeys"
 	"github.com/openhealthsuite/diary/internal/auth"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
 	"github.com/openhealthsuite/diary/internal/storage"
+	"github.com/openhealthsuite/diary/internal/storage/types"
 	"github.com/openhealthsuite/diary/internal/userconfig"
 	"github.com/rs/zerolog/log"
 )
@@ -38,13 +40,18 @@ func NewServer(cfg *config.ServerConfiguration) (DiaryServer, error) {
 	if err != nil {
 		return nil, err
 	}
+	keySvc, err := apikeys.NewApiKeysService(cfg, strg)
+	if err != nil {
+		return nil, err
+	}
 	sts := &ServerState{
 		Config:     cfg,
 		metrics:    mtr,
 		foodlogs:   lgs,
 		userConfig: cfgSvc,
+		apiKeys:    keySvc,
 	}
-	err = sts.setupAuth()
+	err = sts.setupAuth(strg)
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +62,8 @@ func NewServer(cfg *config.ServerConfiguration) (DiaryServer, error) {
 	return sts, nil
 }
 
-func (sts *ServerState) setupAuth() error {
-	authr, err := auth.NewAuthenticator(sts.Config)
+func (sts *ServerState) setupAuth(strg types.Storage) error {
+	authr, err := auth.NewAuthenticator(sts.Config, strg)
 	if err != nil {
 		return err
 	}
@@ -96,7 +103,7 @@ func (sts *ServerState) setupHttpServer() error {
 		http.Redirect(w, r, "/logs", http.StatusSeeOther)
 	})
 
-	err := api.Setup(sts.Config, sts.metrics, sts.foodlogs, sts.userConfig, mux)
+	err := api.Setup(sts.Config, sts.metrics, sts.foodlogs, sts.userConfig, sts.apiKeys, mux)
 
 	if err != nil {
 		return err
@@ -134,6 +141,7 @@ type ServerState struct {
 	metrics    metrics.MetricsProvider
 	foodlogs   foodlogs.FoodLogService
 	userConfig userconfig.UserConfigService
+	apiKeys    apikeys.ApiKeysService
 
 	auth       auth.Authenticator
 	httpServer *http.Server

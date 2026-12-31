@@ -237,7 +237,7 @@ func newOidcTestConfig(p *fakeProvider, redisUrl string) *config.ServerConfigura
 func newOidcTestEngine(t *testing.T, cfg *config.ServerConfiguration) (*http.ServeMux, http.Handler) {
 	t.Helper()
 
-	authr, err := New(cfg)
+	authr, err := New(cfg, nil)
 	require.NoError(t, err)
 
 	mux := http.NewServeMux()
@@ -600,7 +600,7 @@ func Test_Oidc_RejectsMissingIdToken(t *testing.T) {
 func Test_Oidc_OnlyRequestsOpenIdScope(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	authr, err := New(newOidcTestConfig(provider, redisUrl))
+	authr, err := New(newOidcTestConfig(provider, redisUrl), nil)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"openid"}, authr.(*oidcAuthenticator).oauth2Config.Scopes)
 }
@@ -657,7 +657,7 @@ func Test_Oidc_SessionSecretIsStableAcrossRestarts(t *testing.T) {
 func Test_Oidc_LogoutEndpointReported(t *testing.T) {
 	redisUrl := requireRedisUrl(t)
 	provider := newFakeProvider(t)
-	authr, err := New(newOidcTestConfig(provider, redisUrl))
+	authr, err := New(newOidcTestConfig(provider, redisUrl), nil)
 	require.NoError(t, err)
 	assert.Equal(t, "/auth/logout", authr.LogoutEndpoint())
 }

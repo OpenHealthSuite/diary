@@ -14,13 +14,17 @@ type Querier interface {
 	// Storage functions for food log entries
 	CreateFoodLogEntry(ctx context.Context, arg CreateFoodLogEntryParams) (uuid.UUID, error)
 	CreateFoodLogEntryMetric(ctx context.Context, arg CreateFoodLogEntryMetricParams) error
+	CreateUserApiKey(ctx context.Context, arg CreateUserApiKeyParams) (uuid.UUID, error)
 	DeleteFoodLogEntry(ctx context.Context, arg DeleteFoodLogEntryParams) error
 	DeleteFoodLogEntryMetrics(ctx context.Context, arg DeleteFoodLogEntryMetricsParams) error
+	DeleteUserApiKey(ctx context.Context, arg DeleteUserApiKeyParams) (int64, error)
 	ExportFoodLogEntries(ctx context.Context, userID string) ([]ExportFoodLogEntriesRow, error)
+	GetApiKeyById(ctx context.Context, id uuid.UUID) (ApiKey, error)
 	GetFoodLogEntry(ctx context.Context, arg GetFoodLogEntryParams) (UserFoodlogentry, error)
 	GetFoodLogEntryMetrics(ctx context.Context, arg GetFoodLogEntryMetricsParams) ([]GetFoodLogEntryMetricsRow, error)
 	// Storage functions for user config
 	GetUserConfig(ctx context.Context, arg GetUserConfigParams) (UserConfig, error)
+	ListUserApiKeys(ctx context.Context, userID string) ([]ApiKey, error)
 	PurgeFoodLogEntries(ctx context.Context, userID string) error
 	QueryFoodLogEntries(ctx context.Context, arg QueryFoodLogEntriesParams) ([]QueryFoodLogEntriesRow, error)
 	StoreUserConfig(ctx context.Context, arg StoreUserConfigParams) error

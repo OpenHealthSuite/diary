@@ -28,6 +28,13 @@ func (e ViewConfigParamsModal) Valid() bool {
 	}
 }
 
+// ApiKey defines model for ApiKey.
+type ApiKey struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Label     string    `json:"label"`
+}
+
 // Configuration defines model for Configuration.
 type Configuration struct {
 	Id    string             `json:"id"`
@@ -48,6 +55,15 @@ type CreateFoodLogEntry struct {
 	Metrics map[string]float64 `json:"metrics"`
 	Name    string             `json:"name"`
 	Time    TimeRange          `json:"time"`
+}
+
+// CreatedApiKey defines model for CreatedApiKey.
+type CreatedApiKey struct {
+	Id    string `json:"id"`
+	Label string `json:"label"`
+
+	// Secret the key secret, returned exactly once at creation time
+	Secret string `json:"secret"`
 }
 
 // EditFoodLogEntry defines model for EditFoodLogEntry.
@@ -91,6 +107,11 @@ type MetricLabelForm struct {
 // MetricsConfiguration Mapping of metric keys to metric configuration
 type MetricsConfiguration map[string]MetricConfigItem
 
+// NewApiKey defines model for NewApiKey.
+type NewApiKey struct {
+	Label string `json:"label"`
+}
+
 // NewMetricForm defines model for NewMetricForm.
 type NewMetricForm struct {
 	NewMetric *string `json:"new_metric,omitempty"`
@@ -107,11 +128,19 @@ type TimeRange struct {
 	Start time.Time `json:"start"`
 }
 
+// BadRequest defines model for BadRequest.
+type BadRequest = Error
+
 // Gone defines model for Gone.
 type Gone = Error
 
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
+
+// CreateUserApiKeyFormdataBody defines parameters for CreateUserApiKey.
+type CreateUserApiKeyFormdataBody struct {
+	Label string `form:"label" json:"label"`
+}
 
 // ViewConfigParams defines parameters for ViewConfig.
 type ViewConfigParams struct {
@@ -155,6 +184,12 @@ type ViewNewLogParams struct {
 	// Ts Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable
 	Ts *string `form:"ts,omitempty" json:"ts,omitempty"`
 }
+
+// CreateUserApiKeyJSONRequestBody defines body for CreateUserApiKey for application/json ContentType.
+type CreateUserApiKeyJSONRequestBody = NewApiKey
+
+// CreateUserApiKeyFormdataRequestBody defines body for CreateUserApiKey for application/x-www-form-urlencoded ContentType.
+type CreateUserApiKeyFormdataRequestBody CreateUserApiKeyFormdataBody
 
 // CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
 type CreateConfigItemFormdataRequestBody = NewMetricForm

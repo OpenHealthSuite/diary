@@ -35,6 +35,13 @@ func (e ViewConfigParamsModal) Valid() bool {
 	}
 }
 
+// ApiKey defines model for ApiKey.
+type ApiKey struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Label     string    `json:"label"`
+}
+
 // Configuration defines model for Configuration.
 type Configuration struct {
 	Id    string             `json:"id"`
@@ -55,6 +62,15 @@ type CreateFoodLogEntry struct {
 	Metrics map[string]float64 `json:"metrics"`
 	Name    string             `json:"name"`
 	Time    TimeRange          `json:"time"`
+}
+
+// CreatedApiKey defines model for CreatedApiKey.
+type CreatedApiKey struct {
+	Id    string `json:"id"`
+	Label string `json:"label"`
+
+	// Secret the key secret, returned exactly once at creation time
+	Secret string `json:"secret"`
 }
 
 // EditFoodLogEntry defines model for EditFoodLogEntry.
@@ -98,6 +114,11 @@ type MetricLabelForm struct {
 // MetricsConfiguration Mapping of metric keys to metric configuration
 type MetricsConfiguration map[string]MetricConfigItem
 
+// NewApiKey defines model for NewApiKey.
+type NewApiKey struct {
+	Label string `json:"label"`
+}
+
 // NewMetricForm defines model for NewMetricForm.
 type NewMetricForm struct {
 	NewMetric *string `json:"new_metric,omitempty"`
@@ -114,11 +135,19 @@ type TimeRange struct {
 	Start time.Time `json:"start"`
 }
 
+// BadRequest defines model for BadRequest.
+type BadRequest = Error
+
 // Gone defines model for Gone.
 type Gone = Error
 
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
+
+// CreateUserApiKeyFormdataBody defines parameters for CreateUserApiKey.
+type CreateUserApiKeyFormdataBody struct {
+	Label string `form:"label" json:"label"`
+}
 
 // ViewConfigParams defines parameters for ViewConfig.
 type ViewConfigParams struct {
@@ -162,6 +191,12 @@ type ViewNewLogParams struct {
 	// Ts Local date/time as YYYY-MM-DDTHH:MM:SS; defaults to now when absent or unparseable
 	Ts *string `form:"ts,omitempty" json:"ts,omitempty"`
 }
+
+// CreateUserApiKeyJSONRequestBody defines body for CreateUserApiKey for application/json ContentType.
+type CreateUserApiKeyJSONRequestBody = NewApiKey
+
+// CreateUserApiKeyFormdataRequestBody defines body for CreateUserApiKey for application/x-www-form-urlencoded ContentType.
+type CreateUserApiKeyFormdataRequestBody CreateUserApiKeyFormdataBody
 
 // CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
 type CreateConfigItemFormdataRequestBody = NewMetricForm
@@ -342,6 +377,19 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// ListUserApiKeys request
+	ListUserApiKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateUserApiKeyWithBody request with any body
+	CreateUserApiKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateUserApiKey(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateUserApiKeyWithFormdataBody(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUserApiKey request
+	DeleteUserApiKey(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TestEndpoint request
 	TestEndpoint(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -398,6 +446,66 @@ type ClientInterface interface {
 
 	// ViewReports request
 	ViewReports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *Client) ListUserApiKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUserApiKeysRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateUserApiKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUserApiKeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateUserApiKey(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUserApiKeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateUserApiKeyWithFormdataBody(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUserApiKeyRequestWithFormdataBody(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteUserApiKey(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUserApiKeyRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *Client) TestEndpoint(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -650,6 +758,118 @@ func (c *Client) ViewReports(ctx context.Context, reqEditors ...RequestEditorFn)
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListUserApiKeysRequest generates requests for ListUserApiKeys
+func NewListUserApiKeysRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/apikeys")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateUserApiKeyRequest calls the generic CreateUserApiKey builder with application/json body
+func NewCreateUserApiKeyRequest(server string, body CreateUserApiKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateUserApiKeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateUserApiKeyRequestWithFormdataBody calls the generic CreateUserApiKey builder with application/x-www-form-urlencoded body
+func NewCreateUserApiKeyRequestWithFormdataBody(server string, body CreateUserApiKeyFormdataRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	bodyStr, err := runtime.MarshalForm(body, nil)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = strings.NewReader(bodyStr.Encode())
+	return NewCreateUserApiKeyRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
+}
+
+// NewCreateUserApiKeyRequestWithBody generates requests for CreateUserApiKey with any type of body
+func NewCreateUserApiKeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/apikeys")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteUserApiKeyRequest generates requests for DeleteUserApiKey
+func NewDeleteUserApiKeyRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/apikeys/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewTestEndpointRequest generates requests for TestEndpoint
@@ -1432,6 +1652,19 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// ListUserApiKeysWithResponse request
+	ListUserApiKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListUserApiKeysResponse, error)
+
+	// CreateUserApiKeyWithBodyWithResponse request with any body
+	CreateUserApiKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error)
+
+	CreateUserApiKeyWithResponse(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error)
+
+	CreateUserApiKeyWithFormdataBodyWithResponse(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error)
+
+	// DeleteUserApiKeyWithResponse request
+	DeleteUserApiKeyWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteUserApiKeyResponse, error)
+
 	// TestEndpointWithResponse request
 	TestEndpointWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*TestEndpointResponse, error)
 
@@ -1488,6 +1721,79 @@ type ClientWithResponsesInterface interface {
 
 	// ViewReportsWithResponse request
 	ViewReportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ViewReportsResponse, error)
+}
+
+type ListUserApiKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]ApiKey
+	JSON400      *BadRequest
+	JSON500      *UnexpectedError
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUserApiKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUserApiKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateUserApiKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *CreatedApiKey
+	JSON400      *BadRequest
+	JSON402      *Error
+	JSON500      *UnexpectedError
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateUserApiKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateUserApiKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteUserApiKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *BadRequest
+	JSON404      *Error
+	JSON500      *UnexpectedError
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUserApiKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUserApiKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
 }
 
 type TestEndpointResponse struct {
@@ -1825,6 +2131,49 @@ func (r ViewReportsResponse) StatusCode() int {
 	return 0
 }
 
+// ListUserApiKeysWithResponse request returning *ListUserApiKeysResponse
+func (c *ClientWithResponses) ListUserApiKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListUserApiKeysResponse, error) {
+	rsp, err := c.ListUserApiKeys(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUserApiKeysResponse(rsp)
+}
+
+// CreateUserApiKeyWithBodyWithResponse request with arbitrary body returning *CreateUserApiKeyResponse
+func (c *ClientWithResponses) CreateUserApiKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error) {
+	rsp, err := c.CreateUserApiKeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUserApiKeyResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateUserApiKeyWithResponse(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error) {
+	rsp, err := c.CreateUserApiKey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUserApiKeyResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateUserApiKeyWithFormdataBodyWithResponse(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error) {
+	rsp, err := c.CreateUserApiKeyWithFormdataBody(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUserApiKeyResponse(rsp)
+}
+
+// DeleteUserApiKeyWithResponse request returning *DeleteUserApiKeyResponse
+func (c *ClientWithResponses) DeleteUserApiKeyWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteUserApiKeyResponse, error) {
+	rsp, err := c.DeleteUserApiKey(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUserApiKeyResponse(rsp)
+}
+
 // TestEndpointWithResponse request returning *TestEndpointResponse
 func (c *ClientWithResponses) TestEndpointWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*TestEndpointResponse, error) {
 	rsp, err := c.TestEndpoint(ctx, reqEditors...)
@@ -2006,6 +2355,133 @@ func (c *ClientWithResponses) ViewReportsWithResponse(ctx context.Context, reqEd
 		return nil, err
 	}
 	return ParseViewReportsResponse(rsp)
+}
+
+// ParseListUserApiKeysResponse parses an HTTP response from a ListUserApiKeysWithResponse call
+func ParseListUserApiKeysResponse(rsp *http.Response) (*ListUserApiKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUserApiKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ApiKey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest UnexpectedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateUserApiKeyResponse parses an HTTP response from a CreateUserApiKeyWithResponse call
+func ParseCreateUserApiKeyResponse(rsp *http.Response) (*CreateUserApiKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateUserApiKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CreatedApiKey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 402:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON402 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest UnexpectedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUserApiKeyResponse parses an HTTP response from a DeleteUserApiKeyWithResponse call
+func ParseDeleteUserApiKeyResponse(rsp *http.Response) (*DeleteUserApiKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUserApiKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest UnexpectedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseTestEndpointResponse parses an HTTP response from a TestEndpointWithResponse call

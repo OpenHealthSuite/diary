@@ -36,7 +36,7 @@ func main() {
 }
 
 func run(window *gioapp.Window) error {
-	dbPath, idPath, err := dataPaths()
+	dbPath, idPath, serverCfgPath, err := dataPaths()
 	if err != nil {
 		return err
 	}
@@ -53,6 +53,11 @@ func run(window *gioapp.Window) error {
 		return err
 	}
 
+	srvCfg, err := app.LoadServerConfig(serverCfgPath)
+	if err != nil {
+		return err
+	}
+
 	lgs, err := foodlogs.NewFoodLogService(stg)
 	if err != nil {
 		return err
@@ -62,7 +67,7 @@ func run(window *gioapp.Window) error {
 		return err
 	}
 
-	state, err := app.New(userID, lgs, mtr)
+	state, err := app.New(userID, lgs, mtr, serverCfgPath, srvCfg)
 	if err != nil {
 		return err
 	}
@@ -132,13 +137,16 @@ func render(gtx layout.Context, th *theme.Theme, state *app.State, logsScr *scre
 	)
 }
 
-func dataPaths() (string, string, error) {
+func dataPaths() (string, string, string, error) {
 	if runtime.GOOS == "android" {
 		dir, err := gioapp.DataDir()
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
-		return filepath.Join(dir, "diary.sqlite"), filepath.Join(dir, "identity"), nil
+		return filepath.Join(dir, "diary.sqlite"),
+			filepath.Join(dir, "identity"),
+			filepath.Join(dir, "server-config"),
+			nil
 	}
-	return ".android.sqlite", ".android-identity", nil
+	return ".android.sqlite", ".android-identity", ".android-server-config", nil
 }

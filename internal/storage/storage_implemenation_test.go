@@ -316,6 +316,85 @@ func Test_StorageImplementations(xt *testing.T) {
 				assert.Equal(t, *id2, exprt[0].ID)
 				assert.Equal(t, float64(234), exprt[0].Metrics["cals"])
 			})
+
+			t.Run("CRD of API Keys", func(t *testing.T) {
+				jbuserid := "jim-bob"
+				el, err := strg.ListUserApiKeys(ctx, jbuserid)
+				require.NoError(t, err)
+				assert.Len(t, el, 0)
+
+				nid, err := strg.CreateUserApiKey(ctx, jbuserid, "Somewhere", "some-hashed-salted-string", "some-salt")
+
+				require.NoError(t, err)
+				assert.NotNil(t, nid, 0)
+
+				l, err := strg.ListUserApiKeys(ctx, jbuserid)
+				require.NoError(t, err)
+				assert.Len(t, l, 1)
+				assert.Equal(t, l[0].Id, nid)
+
+				k, err := strg.GetApiKey(ctx, nid)
+				require.NoError(t, err)
+				assert.Equal(t, k.Id, nid)
+				assert.Equal(t, k.UserId, jbuserid)
+				assert.Equal(t, k.Label, "Somewhere")
+				assert.Equal(t, k.SaltedHashedKey, "some-hashed-salted-string")
+				assert.Equal(t, k.Salt, "some-salt")
+				assert.False(t, k.CreatedAt.IsZero())
+
+				deleted, err := strg.DeleteUserApiKey(ctx, jbuserid, nid)
+				require.NoError(t, err)
+				assert.True(t, deleted)
+
+				el, err = strg.ListUserApiKeys(ctx, jbuserid)
+				require.NoError(t, err)
+				assert.Len(t, el, 0)
+
+			})
+
+			t.Run("API Key isolation and delete outcomes", func(t *testing.T) {
+				owner := "key-owner"
+				other := "key-peeker"
+
+				nid, err := strg.CreateUserApiKey(ctx, owner, "Theirs", "h1", "s1")
+				require.NoError(t, err)
+
+				deleted, err := strg.DeleteUserApiKey(ctx, other, nid)
+				require.NoError(t, err)
+				assert.False(t, deleted)
+
+				l, err := strg.ListUserApiKeys(ctx, owner)
+				require.NoError(t, err)
+				require.Len(t, l, 1)
+				assert.Equal(t, nid, l[0].Id)
+
+				deleted, err = strg.DeleteUserApiKey(ctx, owner, uuid.New())
+				require.NoError(t, err)
+				assert.False(t, deleted)
+
+				deleted, err = strg.DeleteUserApiKey(ctx, owner, nid)
+				require.NoError(t, err)
+				assert.True(t, deleted)
+			})
+
+			t.Run("API Keys are listed oldest first", func(t *testing.T) {
+				uid := "key-order-user"
+
+				first, err := strg.CreateUserApiKey(ctx, uid, "first", "h1", "s1")
+				require.NoError(t, err)
+
+				time.Sleep(1100 * time.Millisecond)
+
+				second, err := strg.CreateUserApiKey(ctx, uid, "second", "h2", "s2")
+				require.NoError(t, err)
+
+				l, err := strg.ListUserApiKeys(ctx, uid)
+				require.NoError(t, err)
+				require.Len(t, l, 2)
+				assert.Equal(t, first, l[0].Id)
+				assert.Equal(t, second, l[1].Id)
+				assert.False(t, l[0].CreatedAt.IsZero())
+			})
 		})
 	}
 

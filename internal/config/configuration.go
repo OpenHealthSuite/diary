@@ -22,6 +22,11 @@ type ServerConfiguration struct {
 
 	SignoutEndpoint string `env:"OPENFOODDIARY_LOGOUT_ENDPOINT"`
 
+	ApiKeyEncryptionKey string `env:"OPENFOODDIARY_APIKEY_ENC_KEY"`
+
+	// comma-sep env value
+	AlphaTesterUserIds []string `env:"OPENFOODDIARY_API_ALPHA_TESTERS"`
+
 	TemplateDirectory string
 	StaticDirectory   string
 }

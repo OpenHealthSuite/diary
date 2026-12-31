@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/openhealthsuite/diary/internal/api/generated"
+	"github.com/openhealthsuite/diary/internal/apikeys"
 	"github.com/openhealthsuite/diary/internal/config"
 	"github.com/openhealthsuite/diary/internal/foodlogs"
 	"github.com/openhealthsuite/diary/internal/metrics"
@@ -21,6 +22,7 @@ type ApiState struct {
 	Metrics    metrics.MetricsProvider
 	FoodLogs   foodlogs.FoodLogService
 	UserConfig userconfig.UserConfigService
+	ApiKeys    apikeys.ApiKeysService
 	tmpl       *template.Template
 }
 
@@ -33,6 +35,7 @@ func Setup(
 	metrics metrics.MetricsProvider,
 	foodLogs foodlogs.FoodLogService,
 	userConfig userconfig.UserConfigService,
+	apiKeys apikeys.ApiKeysService,
 	mux *http.ServeMux,
 ) error {
 	sts := &ApiState{
@@ -40,6 +43,7 @@ func Setup(
 		Metrics:    metrics,
 		FoodLogs:   foodLogs,
 		UserConfig: userConfig,
+		ApiKeys:    apiKeys,
 	}
 
 	tmpl, err := templates.LoadTemplates()

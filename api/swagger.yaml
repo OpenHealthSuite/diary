@@ -364,6 +364,99 @@ paths:
                 format: binary
         "500":
           $ref: '#/components/responses/UnexpectedError'
+  /api/apikeys:
+    get:
+      summary: List user API keys
+      operationId: listUserApiKeys
+      tags:
+        - apikey
+      responses:
+        "200":
+          description: List of user API keys
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApiKey'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      summary: Create user API key
+      operationId: createUserApiKey
+      tags:
+        - apikey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewApiKey'
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - label
+              properties:
+                label:
+                  type: string
+      responses:
+        "200":
+          description: Browser form flow - the rendered API keys box with the new key's secret shown exactly once; service errors are rendered inside the box
+          content:
+            text/html:
+              schema:
+                type: string
+        "201":
+          description: The created API key. The secret is returned exactly once and is not retrievable afterwards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedApiKey'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "402":
+          description: API key creation is limited to alpha testers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+  /api/apikeys/{id}:
+    delete:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      summary: Delete user API key
+      operationId: deleteUserApiKey
+      tags:
+        - apikey
+      responses:
+        "200":
+          description: Browser form flow - the rendered API keys box without the deleted key; errors are rendered inside the box
+          content:
+            text/html:
+              schema:
+                type: string
+        "204":
+          description: API key deleted
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "404":
+          description: API key not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          $ref: '#/components/responses/UnexpectedError'
+
   /reports:
     get: 
       summary: View reports on metrics
@@ -400,6 +493,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    BadRequest:
+      description: bad request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     Error:
       type: object
@@ -412,6 +511,41 @@ components:
           format: int32
         message:
           type: string
+    NewApiKey:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+    CreatedApiKey:
+      type: object
+      required:
+        - id
+        - label
+        - secret
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        secret:
+          type: string
+          description: the key secret, returned exactly once at creation time
+    ApiKey:
+      type: object
+      required:
+        - id
+        - label
+        - createdAt
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     Configuration:
       type: object
       required:

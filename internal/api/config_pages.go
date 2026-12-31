@@ -29,6 +29,16 @@ func (srvst *ApiState) ViewConfig(w http.ResponseWriter, r *http.Request, params
 		"Metrics":        *metrics,
 		"LogoutEndpoint": srvst.Config.SignoutEndpoint,
 		"TutorialMode":   tutorialMode,
+		"ApiKeysEnabled": srvst.ApiKeys.Enabled(),
+	}
+
+	if srvst.ApiKeys.Enabled() {
+		keys, err := srvst.ApiKeys.ListApiKeys(r.Context(), *user_id)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		data["ApiKeys"] = keys
 	}
 
 	if params.Modal != nil {
