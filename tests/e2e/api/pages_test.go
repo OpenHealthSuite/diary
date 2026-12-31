@@ -60,7 +60,6 @@ func Test_Pages_E2E(t *testing.T) {
 		body := toString(t, resp.Body)
 		assert.Contains(t, body, "Calories")
 		assert.NotContains(t, body, "apikeys-box")
-		assert.Contains(t, body, "/static/apikeys.js")
 		assert.NotContains(t, body, "modal__lightbox")
 
 		resp = doReq(noRedirectClient, t, "GET", host+"/config?modal=purge", nil, nil)

@@ -425,6 +425,10 @@ main {
   margin: 0.25em 0;
 }
 
+.apikeys-config .input-row form {
+  display: contents;
+}
+
 .apikeys-config .input-row input {
   flex: 1;
 }
@@ -437,15 +441,15 @@ main {
   flex: 1;
 }
 
-.apikeys-config .apikeys-secret,
-.apikeys-config .apikeys-error {
-  display: none;
+.apikeys-config .apikeys-secret {
   width: 100%;
   margin: 0.5em 0;
   word-break: break-all;
 }
 
 .apikeys-config .apikeys-error {
+  width: 100%;
+  margin: 0.5em 0;
   color: #a00000;
 }
 

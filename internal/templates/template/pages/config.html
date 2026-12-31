@@ -6,12 +6,7 @@
   <div class="config-container-wrapper">
 
     {{ if .ApiKeysEnabled }}
-    <div class="config-container" id="apikeys-box">
-      <h2>API Keys</h2>
-      <div class="config-content" id="apikeys-content">
-        {{ template "components/config/apikeys" . }}
-      </div>
-    </div>
+    {{ template "components/config/apikeys" . }}
     {{ end }}
 
     <div class="config-container">

@@ -32,6 +32,15 @@ func (srvst *ApiState) ViewConfig(w http.ResponseWriter, r *http.Request, params
 		"ApiKeysEnabled": srvst.ApiKeys.Enabled(),
 	}
 
+	if srvst.ApiKeys.Enabled() {
+		keys, err := srvst.ApiKeys.ListApiKeys(r.Context(), *user_id)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		data["ApiKeys"] = keys
+	}
+
 	if params.Modal != nil {
 		switch *params.Modal {
 		case generated.Purge:

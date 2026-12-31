@@ -144,6 +144,11 @@ type Gone = Error
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
 
+// CreateUserApiKeyFormdataBody defines parameters for CreateUserApiKey.
+type CreateUserApiKeyFormdataBody struct {
+	Label string `form:"label" json:"label"`
+}
+
 // ViewConfigParams defines parameters for ViewConfig.
 type ViewConfigParams struct {
 	Tutorial *string                `form:"tutorial,omitempty" json:"tutorial,omitempty"`
@@ -189,6 +194,9 @@ type ViewNewLogParams struct {
 
 // CreateUserApiKeyJSONRequestBody defines body for CreateUserApiKey for application/json ContentType.
 type CreateUserApiKeyJSONRequestBody = NewApiKey
+
+// CreateUserApiKeyFormdataRequestBody defines body for CreateUserApiKey for application/x-www-form-urlencoded ContentType.
+type CreateUserApiKeyFormdataRequestBody CreateUserApiKeyFormdataBody
 
 // CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
 type CreateConfigItemFormdataRequestBody = NewMetricForm
@@ -377,6 +385,8 @@ type ClientInterface interface {
 
 	CreateUserApiKey(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	CreateUserApiKeyWithFormdataBody(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteUserApiKey request
 	DeleteUserApiKey(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -464,6 +474,18 @@ func (c *Client) CreateUserApiKeyWithBody(ctx context.Context, contentType strin
 
 func (c *Client) CreateUserApiKey(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateUserApiKeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateUserApiKeyWithFormdataBody(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUserApiKeyRequestWithFormdataBody(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -774,6 +796,17 @@ func NewCreateUserApiKeyRequest(server string, body CreateUserApiKeyJSONRequestB
 	}
 	bodyReader = bytes.NewReader(buf)
 	return NewCreateUserApiKeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateUserApiKeyRequestWithFormdataBody calls the generic CreateUserApiKey builder with application/x-www-form-urlencoded body
+func NewCreateUserApiKeyRequestWithFormdataBody(server string, body CreateUserApiKeyFormdataRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	bodyStr, err := runtime.MarshalForm(body, nil)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = strings.NewReader(bodyStr.Encode())
+	return NewCreateUserApiKeyRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
 }
 
 // NewCreateUserApiKeyRequestWithBody generates requests for CreateUserApiKey with any type of body
@@ -1627,6 +1660,8 @@ type ClientWithResponsesInterface interface {
 
 	CreateUserApiKeyWithResponse(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error)
 
+	CreateUserApiKeyWithFormdataBodyWithResponse(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error)
+
 	// DeleteUserApiKeyWithResponse request
 	DeleteUserApiKeyWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteUserApiKeyResponse, error)
 
@@ -2116,6 +2151,14 @@ func (c *ClientWithResponses) CreateUserApiKeyWithBodyWithResponse(ctx context.C
 
 func (c *ClientWithResponses) CreateUserApiKeyWithResponse(ctx context.Context, body CreateUserApiKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error) {
 	rsp, err := c.CreateUserApiKey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUserApiKeyResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateUserApiKeyWithFormdataBodyWithResponse(ctx context.Context, body CreateUserApiKeyFormdataRequestBody, reqEditors ...RequestEditorFn) (*CreateUserApiKeyResponse, error) {
+	rsp, err := c.CreateUserApiKeyWithFormdataBody(ctx, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

@@ -38,6 +38,11 @@ func (srvst *ApiState) ListUserApiKeys(w http.ResponseWriter, r *http.Request) {
 
 // CreateUserApiKey implements [generated.ServerInterface].
 func (srvst *ApiState) CreateUserApiKey(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("content-type") == "application/x-www-form-urlencoded" {
+		srvst.handleCreateApiKeyForm(w, r)
+		return
+	}
+
 	uidptr, err := auth.GetUserId(r)
 	if err != nil {
 		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
@@ -65,6 +70,11 @@ func (srvst *ApiState) CreateUserApiKey(w http.ResponseWriter, r *http.Request) 
 
 // DeleteUserApiKey implements [generated.ServerInterface].
 func (srvst *ApiState) DeleteUserApiKey(w http.ResponseWriter, r *http.Request, id string) {
+	if r.Header.Get("HX-Request") != "" {
+		srvst.handleDeleteApiKeyForm(w, r, id)
+		return
+	}
+
 	uidptr, err := auth.GetUserId(r)
 	if err != nil {
 		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
@@ -87,15 +97,28 @@ func (srvst *ApiState) DeleteUserApiKey(w http.ResponseWriter, r *http.Request, 
 
 func writeApiKeysError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, apikeys.ErrDisabled):
-		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "API keys are not enabled"})
-	case errors.Is(err, apikeys.ErrInvalidLabel):
-		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: "API key label is required"})
+	case errors.Is(err, apikeys.ErrDisabled), errors.Is(err, apikeys.ErrInvalidLabel):
+		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: apiKeysErrorText(err)})
 	case errors.Is(err, apikeys.ErrNotAlphaTester):
-		writeJSON(w, http.StatusPaymentRequired, generated.Error{Code: 402, Message: "API key creation is limited to alpha testers"})
+		writeJSON(w, http.StatusPaymentRequired, generated.Error{Code: 402, Message: apiKeysErrorText(err)})
 	case errors.Is(err, apikeys.ErrNotFound):
-		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: "API key not found"})
+		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: apiKeysErrorText(err)})
 	default:
 		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
+	}
+}
+
+func apiKeysErrorText(err error) string {
+	switch {
+	case errors.Is(err, apikeys.ErrDisabled):
+		return "API keys are not enabled"
+	case errors.Is(err, apikeys.ErrInvalidLabel):
+		return "API key label is required"
+	case errors.Is(err, apikeys.ErrNotAlphaTester):
+		return "API key creation is limited to alpha testers"
+	case errors.Is(err, apikeys.ErrNotFound):
+		return "API key not found"
+	default:
+		return err.Error()
 	}
 }

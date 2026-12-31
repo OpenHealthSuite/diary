@@ -137,6 +137,11 @@ type Gone = Error
 // UnexpectedError defines model for UnexpectedError.
 type UnexpectedError = Error
 
+// CreateUserApiKeyFormdataBody defines parameters for CreateUserApiKey.
+type CreateUserApiKeyFormdataBody struct {
+	Label string `form:"label" json:"label"`
+}
+
 // ViewConfigParams defines parameters for ViewConfig.
 type ViewConfigParams struct {
 	Tutorial *string                `form:"tutorial,omitempty" json:"tutorial,omitempty"`
@@ -182,6 +187,9 @@ type ViewNewLogParams struct {
 
 // CreateUserApiKeyJSONRequestBody defines body for CreateUserApiKey for application/json ContentType.
 type CreateUserApiKeyJSONRequestBody = NewApiKey
+
+// CreateUserApiKeyFormdataRequestBody defines body for CreateUserApiKey for application/x-www-form-urlencoded ContentType.
+type CreateUserApiKeyFormdataRequestBody CreateUserApiKeyFormdataBody
 
 // CreateConfigItemFormdataRequestBody defines body for CreateConfigItem for application/x-www-form-urlencoded ContentType.
 type CreateConfigItemFormdataRequestBody = NewMetricForm

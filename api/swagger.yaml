@@ -394,7 +394,21 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/NewApiKey'
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - label
+              properties:
+                label:
+                  type: string
       responses:
+        "200":
+          description: Browser form flow - the rendered API keys box with the new key's secret shown exactly once; service errors are rendered inside the box
+          content:
+            text/html:
+              schema:
+                type: string
         "201":
           description: The created API key. The secret is returned exactly once and is not retrievable afterwards.
           content:
@@ -424,6 +438,12 @@ paths:
       tags:
         - apikey
       responses:
+        "200":
+          description: Browser form flow - the rendered API keys box without the deleted key; errors are rendered inside the box
+          content:
+            text/html:
+              schema:
+                type: string
         "204":
           description: API key deleted
         "400":

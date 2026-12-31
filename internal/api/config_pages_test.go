@@ -48,7 +48,23 @@ func Test_ViewConfig_RendersApiKeysBoxWhenEnabled(t *testing.T) {
 	})
 	html := renderConfigPage(t, st)
 	assert.Contains(t, html, `id="apikeys-box"`)
-	assert.Contains(t, html, "/static/apikeys.js")
+	assert.Contains(t, html, `hx-post="/api/apikeys"`)
+	assert.Contains(t, html, "No API keys yet.")
+	assert.NotContains(t, html, "apikeys-secret")
+}
+
+func Test_ViewConfig_RendersExistingApiKeys(t *testing.T) {
+	st := newConfigPageState(t, &config.ServerConfiguration{
+		ApiKeyEncryptionKey: "enc-key",
+		AlphaTesterUserIds:  []string{"page-user"},
+	})
+	created, err := st.ApiKeys.CreateApiKey(context.Background(), "page-user", "phone")
+	require.NoError(t, err)
+
+	html := renderConfigPage(t, st)
+	assert.Contains(t, html, "phone")
+	assert.Contains(t, html, `hx-delete="/api/apikeys/`+created.Id.String()+`"`)
+	assert.NotContains(t, html, "No API keys yet.")
 }
 
 func Test_ViewConfig_OmitsApiKeysBoxWhenDisabled(t *testing.T) {
