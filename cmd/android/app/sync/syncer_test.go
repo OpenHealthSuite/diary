@@ -411,6 +411,9 @@ func Test_ServerPurge_RePushesPerOpenedBand(t *testing.T) {
 
 	h.reconcileBand(t, day1)
 	assert.Equal(t, 1, h.outboxCount(t), "opening day 1 should re-enqueue only day 1's record")
+	assert.Nil(t, h.localRecord(t, id1).DeletedAt)
+	assert.Nil(t, h.localRecord(t, id2).DeletedAt)
+	assert.Nil(t, h.localRecord(t, id3).DeletedAt, "an empty server band must re-enqueue local records, never delete them")
 	h.runOnce(t)
 
 	h.reconcileBand(t, day2)
@@ -423,16 +426,62 @@ func Test_ServerPurge_RePushesPerOpenedBand(t *testing.T) {
 	assert.Nil(t, h.fake.entries[id3], "day 3 stays unsynced until its band is opened")
 }
 
+func Test_BandReconcile_DoesNotWriteToServer(t *testing.T) {
+	h := newHarness(t)
+	day := time.Date(2026, time.February, 10, 8, 0, 0, 0, time.UTC)
+	for i, name := range []string{"One", "Two", "Three"} {
+		h.fake.addServerEntry(uuid.NewString(), name, day.Add(time.Duration(i)*time.Hour))
+	}
+
+	postsBefore, putsBefore, deletesBefore, _, _, _, _ := h.fake.counts()
+
+	h.reconcileBand(t, day)
+
+	postsAfter, putsAfter, deletesAfter, _, _, _, _ := h.fake.counts()
+	assert.Equal(t, postsBefore, postsAfter, "pulling a band to the phone must not create anything server-side")
+	assert.Equal(t, putsBefore, putsAfter, "pulling a band to the phone must not update anything server-side")
+	assert.Equal(t, deletesBefore, deletesAfter, "pulling a band to the phone must not delete anything server-side")
+}
+
+func Test_BandReconcile_PropagatesStaleLocalDeletion(t *testing.T) {
+	h := newHarness(t)
+	day := time.Date(2026, time.March, 10, 8, 0, 0, 0, time.UTC)
+	id := h.createLog(t, "Old deletion", day, map[string]float64{"calories": 1})
+	h.runOnce(t)
+
+	require.NoError(t, h.stg.DeleteFoodLogEntry(h.ctx(), types.DeleteFoodLogEntryParams{
+		UserID: testUserID,
+		ID:     uuid.MustParse(id),
+	}))
+	require.NoError(t, h.syncer.Outbox().Remove(h.ctx(), id), "simulates a deletion that predates sync tracking")
+
+	h.reconcileBand(t, day)
+	h.runOnce(t)
+
+	h.fake.mu.Lock()
+	entry := h.fake.entries[id]
+	h.fake.mu.Unlock()
+	require.NotNil(t, entry)
+	assert.NotNil(t, entry.deletedAt, "a record deleted on the phone but alive on the server is tombstoned server-side when its day is opened")
+}
+
 func Test_BandReconcile_ServerUnreachable_Errors(t *testing.T) {
 	h := newHarness(t)
+	day := time.Date(2026, time.July, 1, 8, 0, 0, 0, time.UTC)
+	id := h.createLog(t, "Breakfast", day, map[string]float64{"calories": 1})
+
 	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	deadURL := dead.URL
 	dead.Close()
 	h.syncer.Configure(deadURL, "key-id", "key-secret")
 
-	start, end := bandFor(time.Date(2026, time.July, 1, 0, 0, 0, 0, time.UTC))
+	start, end := bandFor(day)
 	_, err := h.syncer.ReconcileBand(h.ctx(), start, end)
 	require.Error(t, err)
+
+	rec := h.localRecord(t, id)
+	assert.NotNil(t, rec)
+	assert.Nil(t, rec.DeletedAt, "a failed band pull must not delete or modify anything locally")
 }
 
 func Test_RunOnceServerUnreachable_KeepsDirtyThenRecovers(t *testing.T) {
