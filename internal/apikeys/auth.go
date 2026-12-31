@@ -12,12 +12,12 @@ import (
 type ApiKeyAuthenticator struct {
 	strg types.Storage
 
-	enabled bool
-	secret  string
+	enabled      bool
+	serverSecret string
 }
 
 func NewApiKeyAuth(cfg *config.ServerConfiguration, strg types.Storage) *ApiKeyAuthenticator {
-	return &ApiKeyAuthenticator{enabled: cfg.ApiKeyEncryptionKey != "", secret: cfg.ApiKeyEncryptionKey, strg: strg}
+	return &ApiKeyAuthenticator{enabled: cfg.ApiKeyEncryptionKey != "", serverSecret: cfg.ApiKeyEncryptionKey, strg: strg}
 }
 
 var (
@@ -49,8 +49,8 @@ func (a *ApiKeyAuthenticator) CheckForKeyId(w http.ResponseWriter, r *http.Reque
 		return nil, false
 	}
 
-	expected := hashApiKey(a.secret, key, k.Salt)
-	if subtle.ConstantTimeCompare([]byte(expected), []byte(k.HashedSaltedKey)) != 1 {
+	expected := hashApiKey(a.serverSecret, key, k.Salt)
+	if subtle.ConstantTimeCompare([]byte(expected), []byte(k.SaltedHashedKey)) != 1 {
 		return nil, false
 	}
 

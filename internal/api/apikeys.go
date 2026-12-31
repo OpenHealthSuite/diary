@@ -9,16 +9,14 @@ import (
 	"github.com/openhealthsuite/diary/internal/api/generated"
 	"github.com/openhealthsuite/diary/internal/apikeys"
 	"github.com/openhealthsuite/diary/internal/auth"
+	"github.com/rs/zerolog/log"
 )
 
-// ListUserApiKeys implements [generated.ServerInterface].
 func (srvst *ApiState) ListUserApiKeys(w http.ResponseWriter, r *http.Request) {
-	uidptr, err := auth.GetUserId(r)
-	if err != nil {
-		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
+	userId, ok := requireUserId(w, r)
+	if !ok {
 		return
 	}
-	userId := *uidptr
 
 	keys, err := srvst.ApiKeys.ListApiKeys(r.Context(), userId)
 	if err != nil {
@@ -36,19 +34,16 @@ func (srvst *ApiState) ListUserApiKeys(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// CreateUserApiKey implements [generated.ServerInterface].
 func (srvst *ApiState) CreateUserApiKey(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("content-type") == "application/x-www-form-urlencoded" {
 		srvst.handleCreateApiKeyForm(w, r)
 		return
 	}
 
-	uidptr, err := auth.GetUserId(r)
-	if err != nil {
-		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
+	userId, ok := requireUserId(w, r)
+	if !ok {
 		return
 	}
-	userId := *uidptr
 
 	var req generated.NewApiKey
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -68,19 +63,16 @@ func (srvst *ApiState) CreateUserApiKey(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// DeleteUserApiKey implements [generated.ServerInterface].
 func (srvst *ApiState) DeleteUserApiKey(w http.ResponseWriter, r *http.Request, id string) {
 	if r.Header.Get("HX-Request") != "" {
 		srvst.handleDeleteApiKeyForm(w, r, id)
 		return
 	}
 
-	uidptr, err := auth.GetUserId(r)
-	if err != nil {
-		writeJSON(w, http.StatusForbidden, generated.Error{Code: 403, Message: "Missing user identification"})
+	userId, ok := requireUserId(w, r)
+	if !ok {
 		return
 	}
-	userId := *uidptr
 
 	keyId, err := uuid.Parse(id)
 	if err != nil {
@@ -95,30 +87,33 @@ func (srvst *ApiState) DeleteUserApiKey(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func writeApiKeysError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, apikeys.ErrDisabled), errors.Is(err, apikeys.ErrInvalidLabel):
-		writeJSON(w, http.StatusBadRequest, generated.Error{Code: 400, Message: apiKeysErrorText(err)})
-	case errors.Is(err, apikeys.ErrNotAlphaTester):
-		writeJSON(w, http.StatusPaymentRequired, generated.Error{Code: 402, Message: apiKeysErrorText(err)})
-	case errors.Is(err, apikeys.ErrNotFound):
-		writeJSON(w, http.StatusNotFound, generated.Error{Code: 404, Message: apiKeysErrorText(err)})
-	default:
-		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
+func requireUserId(w http.ResponseWriter, r *http.Request) (string, bool) {
+	userID, err := auth.GetUserId(r)
+	if err != nil {
+		log.Error().Msg("protected apikeys handler reached without an authenticated user")
+		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: "internal server error"})
+		return "", false
 	}
+	return *userID, true
 }
 
-func apiKeysErrorText(err error) string {
+func writeApiKeysError(w http.ResponseWriter, err error) {
+	status, message := apiKeyError(err)
+	writeJSON(w, status, generated.Error{Code: int32(status), Message: message})
+}
+
+func apiKeyError(err error) (int, string) {
 	switch {
 	case errors.Is(err, apikeys.ErrDisabled):
-		return "API keys are not enabled"
+		return http.StatusBadRequest, "API keys are not enabled"
 	case errors.Is(err, apikeys.ErrInvalidLabel):
-		return "API key label is required"
+		return http.StatusBadRequest, "API key label is required"
 	case errors.Is(err, apikeys.ErrNotAlphaTester):
-		return "API key creation is limited to alpha testers"
+		return http.StatusPaymentRequired, "API key creation is limited to alpha testers"
 	case errors.Is(err, apikeys.ErrNotFound):
-		return "API key not found"
+		return http.StatusNotFound, "API key not found"
 	default:
-		return err.Error()
+		log.Error().Err(err).Msg("unexpected api keys error")
+		return http.StatusInternalServerError, "something went wrong"
 	}
 }

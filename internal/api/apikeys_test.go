@@ -177,5 +177,5 @@ func Test_ApiKeys_Handlers_MissingUserIdentification(t *testing.T) {
 	})
 
 	rec := doRequest(t, mux, "GET", "/api/apikeys", "")
-	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
 }

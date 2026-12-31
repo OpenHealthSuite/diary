@@ -26,7 +26,7 @@ type Storage interface {
 	GetUserConfig(ctx context.Context, arg GetUserConfigParams) (*UserConfig, error)
 	StoreUserConfig(ctx context.Context, arg StoreUserConfigParams) error
 
-	CreateUserApiKey(ctx context.Context, user_id, label, hashed_salted_string, salt string) (uuid.UUID, error)
+	CreateUserApiKey(ctx context.Context, userID, label, saltedHashedKey, salt string) (uuid.UUID, error)
 	GetApiKey(ctx context.Context, id uuid.UUID) (*ApiKey, error)
 	ListUserApiKeys(ctx context.Context, user_id string) ([]ApiKey, error)
 	DeleteUserApiKey(ctx context.Context, user_id string, id uuid.UUID) (bool, error)
@@ -115,7 +115,7 @@ type ApiKey struct {
 	UserId          string
 	Id              uuid.UUID
 	Label           string
-	HashedSaltedKey string
+	SaltedHashedKey string
 	Salt            string
 	CreatedAt       time.Time
 }

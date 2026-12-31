@@ -46,7 +46,7 @@ type ApiKeysService interface {
 type internalApiKeysService struct {
 	strg         types.Storage
 	enabled      bool
-	secret       string
+	serverSecret string
 	alphaTesters []string
 }
 
@@ -54,12 +54,11 @@ func NewApiKeysService(cfg *config.ServerConfiguration, strg types.Storage) (Api
 	return &internalApiKeysService{
 		strg:         strg,
 		enabled:      cfg.UserId == "" && cfg.ApiKeyEncryptionKey != "",
-		secret:       cfg.ApiKeyEncryptionKey,
+		serverSecret: cfg.ApiKeyEncryptionKey,
 		alphaTesters: nonEmptyStrings(cfg.AlphaTesterUserIds),
 	}, nil
 }
 
-// CreateApiKey implements [ApiKeysService].
 func (svc *internalApiKeysService) CreateApiKey(ctx context.Context, userID, label string) (*CreatedApiKey, error) {
 	if !svc.enabled {
 		return nil, ErrDisabled
@@ -81,14 +80,13 @@ func (svc *internalApiKeysService) CreateApiKey(ctx context.Context, userID, lab
 		return nil, err
 	}
 
-	id, err := svc.strg.CreateUserApiKey(ctx, userID, label, hashApiKey(svc.secret, secret, salt), salt)
+	id, err := svc.strg.CreateUserApiKey(ctx, userID, label, hashApiKey(svc.serverSecret, secret, salt), salt)
 	if err != nil {
 		return nil, err
 	}
 	return &CreatedApiKey{Id: id, Label: label, Secret: secret}, nil
 }
 
-// ListApiKeys implements [ApiKeysService].
 func (svc *internalApiKeysService) ListApiKeys(ctx context.Context, userID string) ([]ApiKeySummary, error) {
 	if !svc.enabled {
 		return nil, ErrDisabled
@@ -104,7 +102,6 @@ func (svc *internalApiKeysService) ListApiKeys(ctx context.Context, userID strin
 	return resp, nil
 }
 
-// DeleteApiKey implements [ApiKeysService].
 func (svc *internalApiKeysService) DeleteApiKey(ctx context.Context, userID string, id uuid.UUID) error {
 	if !svc.enabled {
 		return ErrDisabled
@@ -119,7 +116,6 @@ func (svc *internalApiKeysService) DeleteApiKey(ctx context.Context, userID stri
 	return nil
 }
 
-// Enabled implements [ApiKeysService].
 func (svc *internalApiKeysService) Enabled() bool {
 	return svc.enabled
 }
@@ -140,9 +136,9 @@ func newSalt() (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-func hashApiKey(secret, presentedKey, salt string) string {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(presentedKey))
+func hashApiKey(serverSecret, apiKey, salt string) string {
+	mac := hmac.New(sha256.New, []byte(serverSecret))
+	mac.Write([]byte(apiKey))
 	mac.Write([]byte(salt))
 	return hex.EncodeToString(mac.Sum(nil))
 }

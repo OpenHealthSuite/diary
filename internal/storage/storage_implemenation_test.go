@@ -338,7 +338,7 @@ func Test_StorageImplementations(xt *testing.T) {
 				assert.Equal(t, k.Id, nid)
 				assert.Equal(t, k.UserId, jbuserid)
 				assert.Equal(t, k.Label, "Somewhere")
-				assert.Equal(t, k.HashedSaltedKey, "some-hashed-salted-string")
+				assert.Equal(t, k.SaltedHashedKey, "some-hashed-salted-string")
 				assert.Equal(t, k.Salt, "some-salt")
 				assert.False(t, k.CreatedAt.IsZero())
 

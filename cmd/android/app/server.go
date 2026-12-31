@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/openhealthsuite/diary/internal/apikeys"
+	"github.com/openhealthsuite/diary/pkg/client"
 )
 
 const (
@@ -94,19 +95,18 @@ func probeServer(ctx context.Context, rawURL, keyID, secret string) (ProbeOutcom
 		return ProbeConnected, err
 	}
 
-	client := &http.Client{
+	httpClient := &http.Client{
 		Timeout: serverTestTimeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
-
-	pingURL := base + "/api/ping"
-	pingReq, err := http.NewRequestWithContext(ctx, http.MethodGet, pingURL, nil)
+	diaryClient, err := client.NewClient(base, client.WithHTTPClient(httpClient))
 	if err != nil {
 		return ProbeConnected, err
 	}
-	pingResp, err := client.Do(pingReq)
+
+	pingResp, err := diaryClient.TestEndpoint(ctx)
 	if err != nil {
 		return ProbeConnected, fmt.Errorf("can't reach the server: %w", err)
 	}
@@ -117,16 +117,16 @@ func probeServer(ctx context.Context, rawURL, keyID, secret string) (ProbeOutcom
 		return ProbeConnected, errors.New("that URL is not a Diary server")
 	}
 
-	logsURL := base + "/logs"
-	logsReq, err := http.NewRequestWithContext(ctx, http.MethodGet, logsURL, nil)
-	if err != nil {
-		return ProbeConnected, err
-	}
+	var reqEditors []client.RequestEditorFn
 	if keyID != "" && secret != "" {
-		logsReq.Header.Set(apikeys.ApiKeyIdHeader, keyID)
-		logsReq.Header.Set(apikeys.ApiKeySecretHeader, secret)
+		reqEditors = append(reqEditors, func(_ context.Context, req *http.Request) error {
+			req.Header.Set(apikeys.ApiKeyIdHeader, keyID)
+			req.Header.Set(apikeys.ApiKeySecretHeader, secret)
+			return nil
+		})
 	}
-	logsResp, err := client.Do(logsReq)
+
+	logsResp, err := diaryClient.QueryFoodLogs(ctx, &client.QueryFoodLogsParams{}, reqEditors...)
 	if err != nil {
 		return ProbeConnected, fmt.Errorf("can't reach the server: %w", err)
 	}
