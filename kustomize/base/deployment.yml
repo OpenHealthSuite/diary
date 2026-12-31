@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: openfooddiary
-          image: ghcr.io/openhealthsuite/diary:v0.12.0
+          image: ghcr.io/openhealthsuite/diary:v0.13.0
           env:
             - name: PORT
               value: "3024"
