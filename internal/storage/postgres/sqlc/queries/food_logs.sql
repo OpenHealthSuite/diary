@@ -1,8 +1,8 @@
 -- Storage functions for food log entries
 
 -- name: CreateFoodLogEntry :one
-INSERT INTO user_foodlogentry (user_id, name, labels, time_start, time_end)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO user_foodlogentry (id, user_id, name, labels, time_start, time_end)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id;
 
 -- name: CreateFoodLogEntryMetric :exec
@@ -18,10 +18,20 @@ SELECT metric_key, metric_value FROM user_foodlogentry_metrics WHERE user_id = $
 -- name: QueryFoodLogEntries :many
 SELECT ufle.*, jsonb_agg(
     jsonb_build_object('key', uflem.metric_key, 'value', uflem.metric_value)
-  ) AS metrics
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
 FROM user_foodlogentry ufle
-INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
 WHERE ufle.deleted_at IS NULL AND ufle.user_id = $1 AND ufle.time_start >= $2 AND ufle.time_end <= $3
+GROUP BY ufle.id
+ORDER BY ufle.time_start ASC;
+
+-- name: QueryAllFoodLogEntries :many
+SELECT ufle.*, jsonb_agg(
+    jsonb_build_object('key', uflem.metric_key, 'value', uflem.metric_value)
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
+FROM user_foodlogentry ufle
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+WHERE ufle.deleted_at IS NULL AND ufle.user_id = $1
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC;
 
@@ -43,9 +53,9 @@ DELETE FROM user_foodlogentry WHERE user_id = $1;
 -- name: ExportFoodLogEntries :many
 SELECT  ufle.*, jsonb_agg(
     jsonb_build_object('key', uflem.metric_key, 'value', uflem.metric_value)
-  ) AS metrics
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
 FROM user_foodlogentry ufle
-INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
 WHERE ufle.user_id = $1 AND ufle.deleted_at IS NULL 
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC;

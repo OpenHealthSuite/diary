@@ -88,6 +88,7 @@ func mapStorageError(err error) error {
 func (sts *internalFoodLogService) CreateLog(c context.Context, userId string, entry UserFoodLog) (string, error) {
 	id, err := sts.storage.CreateFoodLogEntry(c, storage.CreateFoodLogEntryParams{
 		UserID:    userId,
+		ID:        entry.ID,
 		Name:      entry.Name,
 		Labels:    entry.Labels,
 		TimeStart: entry.TimeStart,

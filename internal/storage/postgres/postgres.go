@@ -42,7 +42,16 @@ func (p *PostgresStorage) CreateFoodLogEntry(ctx context.Context, arg types.Crea
 	defer rollbacker(tx)
 
 	q := strggen.New(tx)
+	entryID, err := uuid.Parse(arg.ID)
+	if err != nil {
+		if arg.ID == "" {
+			entryID = uuid.New()
+		} else {
+			return nil, err
+		}
+	}
 	id, err := q.CreateFoodLogEntry(ctx, strggen.CreateFoodLogEntryParams{
+		ID:        entryID,
 		UserID:    arg.UserID,
 		Name:      arg.Name,
 		Labels:    arg.Labels,
@@ -103,14 +112,16 @@ func (p *PostgresStorage) ExportFoodLogEntries(ctx context.Context, userID strin
 			CreatedAt: rw.CreatedAt.Time,
 			UpdatedAt: rw.UpdatedAt.Time,
 		}
-		rwm := []rawQueryMetric{}
+		if len(rw.Metrics) > 0 {
+			rwm := []rawQueryMetric{}
 
-		err := json.Unmarshal(rw.Metrics, &rwm)
-		if err != nil {
-			return nil, err
-		}
-		for _, rm := range rwm {
-			vl.Metrics[rm.Key] = rm.Value
+			err := json.Unmarshal(rw.Metrics, &rwm)
+			if err != nil {
+				return nil, err
+			}
+			for _, rm := range rwm {
+				vl.Metrics[rm.Key] = rm.Value
+			}
 		}
 		res = append(res, vl)
 	}
@@ -230,14 +241,53 @@ func (p *PostgresStorage) QueryFoodLogEntries(ctx context.Context, arg types.Que
 			CreatedAt: rw.CreatedAt.Time,
 			UpdatedAt: rw.UpdatedAt.Time,
 		}
-		rwm := []rawQueryMetric{}
+		if len(rw.Metrics) > 0 {
+			rwm := []rawQueryMetric{}
 
-		err := json.Unmarshal(rw.Metrics, &rwm)
-		if err != nil {
-			return nil, err
+			err := json.Unmarshal(rw.Metrics, &rwm)
+			if err != nil {
+				return nil, err
+			}
+			for _, rm := range rwm {
+				vl.Metrics[rm.Key] = rm.Value
+			}
 		}
-		for _, rm := range rwm {
-			vl.Metrics[rm.Key] = rm.Value
+		res = append(res, vl)
+	}
+
+	return res, nil
+}
+
+// QueryAllFoodLogEntries implements [types.Storage].
+func (p *PostgresStorage) QueryAllFoodLogEntries(ctx context.Context, userID string) ([]types.UserFoodlogentry, error) {
+	entrs, err := p.Querier.QueryAllFoodLogEntries(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	res := []types.UserFoodlogentry{}
+
+	for _, rw := range entrs {
+		vl := types.UserFoodlogentry{
+			ID:        rw.ID,
+			UserID:    rw.UserID,
+			Name:      rw.Name,
+			Labels:    rw.Labels,
+			Metrics:   map[string]float64{},
+			TimeStart: rw.TimeStart.Time,
+			TimeEnd:   rw.TimeEnd.Time,
+			CreatedAt: rw.CreatedAt.Time,
+			UpdatedAt: rw.UpdatedAt.Time,
+		}
+		if len(rw.Metrics) > 0 {
+			rwm := []rawQueryMetric{}
+			err := json.Unmarshal(rw.Metrics, &rwm)
+			if err != nil {
+				return nil, err
+			}
+			for _, rm := range rwm {
+				vl.Metrics[rm.Key] = rm.Value
+			}
 		}
 		res = append(res, vl)
 	}

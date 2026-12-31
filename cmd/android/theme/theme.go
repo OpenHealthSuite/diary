@@ -28,6 +28,7 @@ type Theme struct {
 	DialogBg        color.NRGBA
 	AreaBorder      color.NRGBA
 	Separator       color.NRGBA
+	SyncDotColor    color.NRGBA
 
 	Pad         unit.Dp
 	PadSmall    unit.Dp
@@ -77,6 +78,7 @@ func New() *Theme {
 		DialogBg:         white,
 		AreaBorder:       color.NRGBA{A: 51},
 		Separator:        color.NRGBA{A: 26},
+		SyncDotColor:     color.NRGBA{R: 0x99, G: 0x99, B: 0x99, A: 0xff},
 		Pad:              8,
 		PadSmall:         4,
 		Gap:              16,

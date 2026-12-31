@@ -51,6 +51,8 @@ type ConfigurationValue2 = map[string]interface{}
 
 // CreateFoodLogEntry defines model for CreateFoodLogEntry.
 type CreateFoodLogEntry struct {
+	// Id Optional client-assigned UUID for the new entry; a server-generated id is used when absent
+	Id      *string            `json:"id,omitempty"`
 	Labels  []string           `json:"labels"`
 	Metrics map[string]float64 `json:"metrics"`
 	Name    string             `json:"name"`

@@ -18,10 +18,20 @@ SELECT metric_key, metric_value FROM user_foodlogentry_metrics WHERE user_id = ?
 -- name: QueryFoodLogEntries :many
 SELECT ufle.*, json_group_array(
     json_object('key', uflem.metric_key, 'value', uflem.metric_value)
-  ) AS metrics
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
 FROM user_foodlogentry ufle
-INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
 WHERE ufle.deleted_at IS NULL AND ufle.user_id = ? AND ufle.time_start >= ? AND ufle.time_end <= ?
+GROUP BY ufle.id
+ORDER BY ufle.time_start ASC;
+
+-- name: QueryAllFoodLogEntries :many
+SELECT ufle.*, json_group_array(
+    json_object('key', uflem.metric_key, 'value', uflem.metric_value)
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
+FROM user_foodlogentry ufle
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+WHERE ufle.deleted_at IS NULL AND ufle.user_id = ?
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC;
 
@@ -43,9 +53,9 @@ DELETE FROM user_foodlogentry WHERE user_id = ?;
 -- name: ExportFoodLogEntries :many
 SELECT  ufle.*, json_group_array(
     json_object('key', uflem.metric_key, 'value', uflem.metric_value)
-  ) AS metrics
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
 FROM user_foodlogentry ufle
-INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
 WHERE ufle.user_id = ? AND ufle.deleted_at IS NULL 
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC;

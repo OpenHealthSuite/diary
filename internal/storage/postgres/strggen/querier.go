@@ -26,6 +26,7 @@ type Querier interface {
 	GetUserConfig(ctx context.Context, arg GetUserConfigParams) (UserConfig, error)
 	ListUserApiKeys(ctx context.Context, userID string) ([]ApiKey, error)
 	PurgeFoodLogEntries(ctx context.Context, userID string) error
+	QueryAllFoodLogEntries(ctx context.Context, userID string) ([]QueryAllFoodLogEntriesRow, error)
 	QueryFoodLogEntries(ctx context.Context, arg QueryFoodLogEntriesParams) ([]QueryFoodLogEntriesRow, error)
 	StoreUserConfig(ctx context.Context, arg StoreUserConfigParams) error
 	UpdateFoodLogEntry(ctx context.Context, arg UpdateFoodLogEntryParams) (uuid.UUID, error)

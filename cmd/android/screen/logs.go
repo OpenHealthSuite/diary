@@ -14,9 +14,9 @@ import (
 	gwidget "gioui.org/widget"
 
 	"github.com/openhealthsuite/diary/cmd/android/app"
+	"github.com/openhealthsuite/diary/cmd/android/app/service"
 	"github.com/openhealthsuite/diary/cmd/android/theme"
 	"github.com/openhealthsuite/diary/cmd/android/widget"
-	"github.com/openhealthsuite/diary/internal/foodlogs"
 )
 
 type LogsScreen struct {
@@ -289,7 +289,7 @@ func (s *LogsScreen) logsContent(gtx layout.Context) layout.Dimensions {
 	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-func (s *LogsScreen) logEntry(gtx layout.Context, idx int, entry foodlogs.UserFoodLog) layout.Dimensions {
+func (s *LogsScreen) logEntry(gtx layout.Context, idx int, entry service.UserFoodLog) layout.Dimensions {
 	st := s.state
 	th := s.th
 

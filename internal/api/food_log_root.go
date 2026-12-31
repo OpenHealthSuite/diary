@@ -124,13 +124,18 @@ func (g *ApiState) CreateFoodLog(w http.ResponseWriter, r *http.Request, params 
 	}
 	userId := *uidptr
 
-	id, err := g.FoodLogs.CreateLog(r.Context(), userId, foodlogs.UserFoodLog{
+	entry := foodlogs.UserFoodLog{
 		Name:      req.Name,
 		Labels:    req.Labels,
 		TimeStart: req.Time.Start,
 		TimeEnd:   req.Time.End,
 		Metrics:   req.Metrics,
-	})
+	}
+	if req.Id != nil {
+		entry.ID = *req.Id
+	}
+
+	id, err := g.FoodLogs.CreateLog(r.Context(), userId, entry)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, generated.Error{Code: 500, Message: err.Error()})
 		return

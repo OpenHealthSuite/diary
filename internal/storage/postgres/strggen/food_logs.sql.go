@@ -14,12 +14,13 @@ import (
 
 const createFoodLogEntry = `-- name: CreateFoodLogEntry :one
 
-INSERT INTO user_foodlogentry (user_id, name, labels, time_start, time_end)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO user_foodlogentry (id, user_id, name, labels, time_start, time_end)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
 `
 
 type CreateFoodLogEntryParams struct {
+	ID        uuid.UUID
 	UserID    string
 	Name      string
 	Labels    []string
@@ -30,6 +31,7 @@ type CreateFoodLogEntryParams struct {
 // Storage functions for food log entries
 func (q *Queries) CreateFoodLogEntry(ctx context.Context, arg CreateFoodLogEntryParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createFoodLogEntry,
+		arg.ID,
 		arg.UserID,
 		arg.Name,
 		arg.Labels,
@@ -94,9 +96,9 @@ func (q *Queries) DeleteFoodLogEntryMetrics(ctx context.Context, arg DeleteFoodL
 const exportFoodLogEntries = `-- name: ExportFoodLogEntries :many
 SELECT  ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, ufle.created_at, ufle.updated_at, ufle.deleted_at, jsonb_agg(
     jsonb_build_object('key', uflem.metric_key, 'value', uflem.metric_value)
-  ) AS metrics
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
 FROM user_foodlogentry ufle
-INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
 WHERE ufle.user_id = $1 AND ufle.deleted_at IS NULL 
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC
@@ -215,12 +217,67 @@ func (q *Queries) PurgeFoodLogEntries(ctx context.Context, userID string) error 
 	return err
 }
 
+const queryAllFoodLogEntries = `-- name: QueryAllFoodLogEntries :many
+SELECT ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, ufle.created_at, ufle.updated_at, ufle.deleted_at, jsonb_agg(
+    jsonb_build_object('key', uflem.metric_key, 'value', uflem.metric_value)
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
+FROM user_foodlogentry ufle
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+WHERE ufle.deleted_at IS NULL AND ufle.user_id = $1
+GROUP BY ufle.id
+ORDER BY ufle.time_start ASC
+`
+
+type QueryAllFoodLogEntriesRow struct {
+	UserID    string
+	ID        uuid.UUID
+	Name      string
+	Labels    []string
+	TimeStart pgtype.Timestamp
+	TimeEnd   pgtype.Timestamp
+	CreatedAt pgtype.Timestamp
+	UpdatedAt pgtype.Timestamp
+	DeletedAt pgtype.Timestamp
+	Metrics   []byte
+}
+
+func (q *Queries) QueryAllFoodLogEntries(ctx context.Context, userID string) ([]QueryAllFoodLogEntriesRow, error) {
+	rows, err := q.db.Query(ctx, queryAllFoodLogEntries, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QueryAllFoodLogEntriesRow
+	for rows.Next() {
+		var i QueryAllFoodLogEntriesRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.ID,
+			&i.Name,
+			&i.Labels,
+			&i.TimeStart,
+			&i.TimeEnd,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.Metrics,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queryFoodLogEntries = `-- name: QueryFoodLogEntries :many
 SELECT ufle.user_id, ufle.id, ufle.name, ufle.labels, ufle.time_start, ufle.time_end, ufle.created_at, ufle.updated_at, ufle.deleted_at, jsonb_agg(
     jsonb_build_object('key', uflem.metric_key, 'value', uflem.metric_value)
-  ) AS metrics
+  ) FILTER (WHERE uflem.metric_key IS NOT NULL) AS metrics
 FROM user_foodlogentry ufle
-INNER JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
+LEFT JOIN user_foodlogentry_metrics uflem ON ufle.id = uflem.foodlogentry_id AND uflem.user_id = ufle.user_id
 WHERE ufle.deleted_at IS NULL AND ufle.user_id = $1 AND ufle.time_start >= $2 AND ufle.time_end <= $3
 GROUP BY ufle.id
 ORDER BY ufle.time_start ASC

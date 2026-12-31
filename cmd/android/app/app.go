@@ -5,8 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/openhealthsuite/diary/internal/foodlogs"
-	"github.com/openhealthsuite/diary/internal/metrics"
+	"github.com/openhealthsuite/diary/cmd/android/app/service"
 )
 
 type Page int
@@ -24,10 +23,15 @@ const (
 	ModalEditLog
 )
 
+type SyncSource interface {
+	DataChanged() bool
+	Pending() bool
+	Syncing() bool
+}
+
 type State struct {
-	userID  string
-	logs    foodlogs.FoodLogService
-	metrics metrics.MetricsProvider
+	userID string
+	svc    service.Service
 
 	ServerConfig     ServerConfig
 	ServerTesting    bool
@@ -35,24 +39,30 @@ type State struct {
 	serverConfigPath string
 	serverResults    chan serverProbeResult
 
+	OnServerConfigSaved func(ServerConfig)
+
+	syncSrc SyncSource
+
 	Page           Page
 	Version        int
 	CurrentDay     time.Time
-	Logs           []foodlogs.UserFoodLog
-	MetricConfig   metrics.MetricsConfig
-	TopMetric      *metrics.TopMetric
+	Logs           []service.UserFoodLog
+	MetricConfig   service.MetricsConfig
+	TopMetric      *service.TopMetric
 	TopMetricTotal float64
+
+	SyncPending  bool
+	SyncInFlight bool
 
 	Modal      Modal
 	EditLogID  string
 	FormErrors map[string]string
 }
 
-func New(userID string, lgs foodlogs.FoodLogService, mtr metrics.MetricsProvider, serverConfigPath string, srvCfg ServerConfig) (*State, error) {
+func New(userID string, svc service.Service, serverConfigPath string, srvCfg ServerConfig) (*State, error) {
 	s := &State{
 		userID:           userID,
-		logs:             lgs,
-		metrics:          mtr,
+		svc:              svc,
 		ServerConfig:     srvCfg,
 		serverConfigPath: serverConfigPath,
 		CurrentDay:       time.Now(),
@@ -64,56 +74,29 @@ func New(userID string, lgs foodlogs.FoodLogService, mtr metrics.MetricsProvider
 	return s, nil
 }
 
-func (s *State) refresh(ctx context.Context) error {
-	cfg, err := s.metrics.GetUserMetrics(ctx, s.userID)
-	if err != nil {
-		return err
-	}
-	s.MetricConfig = *cfg
-	s.TopMetric = s.metrics.GetTopMetric(s.MetricConfig)
-
-	logs, err := s.logs.GetLogsForDate(ctx, s.userID, s.CurrentDay)
-	if err != nil {
-		return err
-	}
-	s.Logs = logs
-
-	total := 0.0
-	if s.TopMetric != nil {
-		for _, l := range logs {
-			total += l.Metrics[s.TopMetric.Key]
-		}
-	}
-	s.TopMetricTotal = total
-	s.Version++
-	return nil
-}
-
-func (s *State) commit(ctx context.Context, write func() error) error {
-	if err := write(); err != nil {
-		return err
-	}
-	return s.refresh(ctx)
-}
-
 func (s *State) SetPage(p Page) {
 	s.Page = p
 }
 
-func (s *State) ShiftDay(days int) error {
-	s.CurrentDay = s.CurrentDay.AddDate(0, 0, days)
-	return s.refresh(context.Background())
+func (s *State) SetSyncSource(src SyncSource) {
+	s.syncSrc = src
 }
 
-func (s *State) SetDay(day time.Time) error {
-	s.CurrentDay = day
-	return s.refresh(context.Background())
+func (s *State) PollSync() {
+	if s.syncSrc == nil {
+		return
+	}
+	if s.syncSrc.DataChanged() {
+		_ = s.refresh(context.Background())
+	}
+	s.SyncPending = s.syncSrc.Pending()
+	s.SyncInFlight = s.syncSrc.Syncing()
 }
 
 func (s *State) MetricKeys() []string {
 	type kv struct {
 		key string
-		cfg metrics.MetricConfig
+		cfg service.MetricConfig
 	}
 	pairs := make([]kv, 0, len(s.MetricConfig))
 	for k, cfg := range s.MetricConfig {

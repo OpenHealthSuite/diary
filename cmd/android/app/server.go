@@ -201,6 +201,9 @@ func (s *State) applyProbeResult(res serverProbeResult) {
 			return
 		}
 		s.ServerConfig = cfg
+		if s.OnServerConfigSaved != nil {
+			s.OnServerConfigSaved(cfg)
+		}
 		status := "Connected to " + base
 		if cfg.KeyID != "" && cfg.Secret != "" {
 			status += " (API key)"

@@ -637,6 +637,9 @@ components:
         - metrics
         - time
       properties:
+        id:
+          type: string
+          description: Optional client-assigned UUID for the new entry; a server-generated id is used when absent
         name:
           type: string
         labels:

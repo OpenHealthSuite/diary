@@ -8,11 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/openhealthsuite/diary/cmd/android/app/service"
 	"github.com/openhealthsuite/diary/internal/apikeys"
-	"github.com/openhealthsuite/diary/internal/config"
-	"github.com/openhealthsuite/diary/internal/foodlogs"
-	"github.com/openhealthsuite/diary/internal/metrics"
-	"github.com/openhealthsuite/diary/internal/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -157,14 +154,10 @@ func Test_ServerConfig_SaveLoad(t *testing.T) {
 func newServerTestState(t *testing.T) (*State, string) {
 	t.Helper()
 	dir := t.TempDir()
-	stg, err := storage.NewStorage(&config.ServerConfiguration{SqliteFile: filepath.Join(dir, "diary.sqlite")})
-	require.NoError(t, err)
-	lgs, err := foodlogs.NewFoodLogService(stg)
-	require.NoError(t, err)
-	mtr, err := metrics.NewMetricsProvider(stg)
+	svc, err := service.New(filepath.Join(dir, "diary.sqlite"))
 	require.NoError(t, err)
 	cfgPath := filepath.Join(dir, "server-config")
-	st, err := New("test-user", lgs, mtr, cfgPath, ServerConfig{})
+	st, err := New("test-user", svc, cfgPath, ServerConfig{})
 	require.NoError(t, err)
 	return st, cfgPath
 }

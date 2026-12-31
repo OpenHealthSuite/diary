@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"image"
 	"log"
 	"os"
@@ -14,12 +15,12 @@ import (
 	"gioui.org/op/paint"
 
 	"github.com/openhealthsuite/diary/cmd/android/app"
+	"github.com/openhealthsuite/diary/cmd/android/app/service"
+	"github.com/openhealthsuite/diary/cmd/android/app/sync"
 	"github.com/openhealthsuite/diary/cmd/android/screen"
 	"github.com/openhealthsuite/diary/cmd/android/theme"
 	"github.com/openhealthsuite/diary/cmd/android/widget"
 	"github.com/openhealthsuite/diary/internal/config"
-	"github.com/openhealthsuite/diary/internal/foodlogs"
-	"github.com/openhealthsuite/diary/internal/metrics"
 	"github.com/openhealthsuite/diary/internal/storage"
 )
 
@@ -41,9 +42,12 @@ func run(window *gioapp.Window) error {
 		return err
 	}
 
-	stg, err := storage.NewStorage(&config.ServerConfiguration{
-		SqliteFile: dbPath,
-	})
+	stg, err := storage.NewStorage(&config.ServerConfiguration{SqliteFile: dbPath})
+	if err != nil {
+		return err
+	}
+
+	svc, err := service.NewWithStorage(stg)
 	if err != nil {
 		return err
 	}
@@ -58,19 +62,21 @@ func run(window *gioapp.Window) error {
 		return err
 	}
 
-	lgs, err := foodlogs.NewFoodLogService(stg)
-	if err != nil {
-		return err
-	}
-	mtr, err := metrics.NewMetricsProvider(stg)
+	syncer, err := sync.New(stg, userID, window.Invalidate)
 	if err != nil {
 		return err
 	}
 
-	state, err := app.New(userID, lgs, mtr, serverCfgPath, srvCfg)
+	state, err := app.New(userID, sync.NewOutboxService(svc, syncer.Outbox(), syncer.Kick, syncer.RequestBandReconcile), serverCfgPath, srvCfg)
 	if err != nil {
 		return err
 	}
+	state.SetSyncSource(syncer)
+	state.OnServerConfigSaved = func(cfg app.ServerConfig) {
+		syncer.Configure(cfg.URL, cfg.KeyID, cfg.Secret)
+	}
+	syncer.Configure(srvCfg.URL, srvCfg.KeyID, srvCfg.Secret)
+	syncer.Start(context.Background())
 
 	th := theme.New()
 	logsScr := screen.NewLogsScreen(state, th)
@@ -95,6 +101,8 @@ func render(gtx layout.Context, th *theme.Theme, state *app.State, logsScr *scre
 	defer clip.Rect{Max: image.Pt(gtx.Constraints.Max.X, gtx.Constraints.Max.Y)}.Push(gtx.Ops).Pop()
 	paint.Fill(gtx.Ops, th.Bg)
 
+	state.PollSync()
+
 	logsScr.HandleEvents(gtx)
 	configScr.HandleEvents(gtx)
 
@@ -113,6 +121,9 @@ func render(gtx layout.Context, th *theme.Theme, state *app.State, logsScr *scre
 	layout.Stack{Alignment: layout.Center}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return widget.SyncDot(gtx, th, state.SyncPending || state.SyncInFlight)
+				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					switch state.Page {
 					case app.PageConfig:

@@ -177,6 +177,125 @@ func Test_StorageImplementations(xt *testing.T) {
 				assert.Len(t, lst, 0)
 			})
 
+			t.Run("Create with client-supplied id", func(t *testing.T) {
+				userid := "client-id-user"
+				ts := mustParseTime("2006-01-02 15:04:05", "2020-11-12 08:00:00")
+				te := mustParseTime("2006-01-02 15:04:05", "2020-11-12 09:12:00")
+				clientID := uuid.NewString()
+				id, err := strg.CreateFoodLogEntry(ctx, types.CreateFoodLogEntryParams{
+					UserID:    userid,
+					ID:        clientID,
+					Name:      "Client ided",
+					Labels:    []string{},
+					TimeStart: ts,
+					TimeEnd:   te,
+					Metrics:   map[string]float64{"cals": 1},
+				})
+				require.NoError(t, err)
+				assert.Equal(t, clientID, id.String())
+
+				strd, err := strg.GetFoodLogEntry(ctx, types.GetFoodLogEntryParams{
+					UserID: userid,
+					ID:     *id,
+				})
+				require.NoError(t, err)
+				assert.Equal(t, "Client ided", strd.Name)
+			})
+
+			t.Run("QueryAllFoodLogEntries returns everything non-deleted including metricless", func(t *testing.T) {
+				userid := "query-all-user"
+				other := "query-all-other"
+				base := mustParseTime("2006-01-02 15:04:05", "2020-11-12 08:00:00")
+
+				withMetrics, err := strg.CreateFoodLogEntry(ctx, types.CreateFoodLogEntryParams{
+					UserID:    userid,
+					Name:      "With metrics",
+					Labels:    []string{},
+					TimeStart: base,
+					TimeEnd:   base.Add(time.Hour),
+					Metrics:   map[string]float64{"cals": 1},
+				})
+				require.NoError(t, err)
+				toDelete, err := strg.CreateFoodLogEntry(ctx, types.CreateFoodLogEntryParams{
+					UserID:    userid,
+					Name:      "Deleted later",
+					Labels:    []string{},
+					TimeStart: base.Add(time.Hour),
+					TimeEnd:   base.Add(2 * time.Hour),
+					Metrics:   map[string]float64{"cals": 2},
+				})
+				require.NoError(t, err)
+				metricless, err := strg.CreateFoodLogEntry(ctx, types.CreateFoodLogEntryParams{
+					UserID:    userid,
+					Name:      "No metrics",
+					Labels:    []string{},
+					TimeStart: base.Add(2 * time.Hour),
+					TimeEnd:   base.Add(3 * time.Hour),
+					Metrics:   map[string]float64{},
+				})
+				require.NoError(t, err)
+				otherUser, err := strg.CreateFoodLogEntry(ctx, types.CreateFoodLogEntryParams{
+					UserID:    other,
+					Name:      "Other user",
+					Labels:    []string{},
+					TimeStart: base,
+					TimeEnd:   base.Add(time.Hour),
+					Metrics:   map[string]float64{"cals": 9},
+				})
+				require.NoError(t, err)
+
+				require.NoError(t, strg.DeleteFoodLogEntry(ctx, types.DeleteFoodLogEntryParams{
+					UserID: userid,
+					ID:     *toDelete,
+				}))
+
+				lst, err := strg.QueryAllFoodLogEntries(ctx, userid)
+				require.NoError(t, err)
+
+				byID := map[uuid.UUID]types.UserFoodlogentry{}
+				for _, e := range lst {
+					byID[e.ID] = e
+				}
+				assert.Len(t, lst, 2)
+				assert.Contains(t, byID, *withMetrics)
+				assert.Contains(t, byID, *metricless)
+				assert.NotContains(t, byID, *toDelete)
+				assert.NotContains(t, byID, *otherUser)
+
+				assert.Equal(t, float64(1), byID[*withMetrics].Metrics["cals"])
+				assert.Empty(t, byID[*metricless].Metrics)
+			})
+
+			t.Run("Day queries and exports include metricless entries", func(t *testing.T) {
+				userid := "metricless-user"
+				ts := mustParseTime("2006-01-02 15:04:05", "2020-11-12 08:00:00")
+				te := mustParseTime("2006-01-02 15:04:05", "2020-11-12 09:00:00")
+				id, err := strg.CreateFoodLogEntry(ctx, types.CreateFoodLogEntryParams{
+					UserID:    userid,
+					Name:      "No metrics",
+					Labels:    []string{},
+					TimeStart: ts,
+					TimeEnd:   te,
+					Metrics:   map[string]float64{},
+				})
+				require.NoError(t, err)
+
+				lst, err := strg.QueryFoodLogEntries(ctx, types.QueryFoodLogEntriesParams{
+					UserID:    userid,
+					TimeStart: ts.Add(-time.Hour),
+					TimeEnd:   te.Add(time.Hour),
+				})
+				require.NoError(t, err)
+				require.Len(t, lst, 1, "entries without metric rows must appear in day queries")
+				assert.Equal(t, *id, lst[0].ID)
+				assert.Empty(t, lst[0].Metrics)
+
+				exported, err := strg.ExportFoodLogEntries(ctx, userid)
+				require.NoError(t, err)
+				require.Len(t, exported, 1, "entries without metric rows must appear in exports")
+				assert.Empty(t, exported[0].Metrics)
+			})
+
 			t.Run("Update non-existent log returns error", func(t *testing.T) {
 				userid := "jimbloggs"
 				ts := mustParseTime("2006-01-02 15:04:05", "2020-11-12 08:00:00")

@@ -11,6 +11,8 @@ import (
 type Storage interface {
 	CreateFoodLogEntry(ctx context.Context, arg CreateFoodLogEntryParams) (*uuid.UUID, error)
 
+	QueryAllFoodLogEntries(ctx context.Context, userID string) ([]UserFoodlogentry, error)
+
 	UpdateFoodLogEntry(ctx context.Context, arg UpdateFoodLogEntryParams) error
 
 	DeleteFoodLogEntry(ctx context.Context, arg DeleteFoodLogEntryParams) error
@@ -48,9 +50,11 @@ type StoreUserConfigParams struct {
 }
 
 type CreateFoodLogEntryParams struct {
-	UserID    string
-	Name      string
-	Labels    []string
+	UserID string
+	ID     string
+	Name   string
+	Labels []string
+
 	TimeStart time.Time
 	TimeEnd   time.Time
 	Metrics   map[string]float64

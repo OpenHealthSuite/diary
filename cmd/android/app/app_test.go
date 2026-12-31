@@ -9,28 +9,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/openhealthsuite/diary/internal/config"
-	"github.com/openhealthsuite/diary/internal/foodlogs"
-	"github.com/openhealthsuite/diary/internal/metrics"
-	"github.com/openhealthsuite/diary/internal/storage"
+	"github.com/openhealthsuite/diary/cmd/android/app/service"
 )
 
 func newTestState(t *testing.T) *State {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "diary.sqlite")
-	stg, err := storage.NewStorage(&config.ServerConfiguration{SqliteFile: dbPath})
+	svc, err := service.New(filepath.Join(t.TempDir(), "diary.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	lgs, err := foodlogs.NewFoodLogService(stg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mtr, err := metrics.NewMetricsProvider(stg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	st, err := New("test-user", lgs, mtr, filepath.Join(t.TempDir(), "server-config"), ServerConfig{})
+	st, err := New("test-user", svc, filepath.Join(t.TempDir(), "server-config"), ServerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +179,7 @@ func TestEditUpdateAndDelete(t *testing.T) {
 	}
 
 	start := time.Date(2026, time.April, 10, 8, 0, 0, 0, time.UTC)
-	id, err := st.logs.CreateLog(ctx, "test-user", foodlogs.UserFoodLog{
+	id, err := st.svc.CreateLog(ctx, "test-user", service.UserFoodLog{
 		Name:      "Old name",
 		Labels:    []string{"tag1"},
 		TimeStart: start,
@@ -243,7 +231,7 @@ func TestEditUpdateAndDelete(t *testing.T) {
 	if err := st.DeleteLog(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.FindLog(id); !errors.Is(err, foodlogs.ErrDeleted) {
+	if _, err := st.FindLog(id); !errors.Is(err, service.ErrDeleted) {
 		t.Fatalf("want ErrDeleted after delete, got %v", err)
 	}
 	if len(st.Logs) != 0 {
@@ -256,7 +244,7 @@ func TestEditSeedClampsShortDuration(t *testing.T) {
 	ctx := context.Background()
 
 	start := time.Date(2026, time.May, 1, 8, 0, 0, 0, time.UTC)
-	id, err := st.logs.CreateLog(ctx, "test-user", foodlogs.UserFoodLog{
+	id, err := st.svc.CreateLog(ctx, "test-user", service.UserFoodLog{
 		Name:      "Quick",
 		Labels:    []string{},
 		TimeStart: start,

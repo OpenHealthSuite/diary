@@ -46,8 +46,12 @@ func (p *Sqlite3Storage) CreateFoodLogEntry(ctx context.Context, arg types.Creat
 	if err != nil {
 		return nil, err
 	}
-	id, err := q.CreateFoodLogEntry(ctx, strggen.CreateFoodLogEntryParams{
-		ID:        uuid.NewString(),
+	id := arg.ID
+	if id == "" {
+		id = uuid.NewString()
+	}
+	_, err = q.CreateFoodLogEntry(ctx, strggen.CreateFoodLogEntryParams{
+		ID:        id,
 		UserID:    arg.UserID,
 		Name:      arg.Name,
 		Labels:    lbls,
@@ -240,6 +244,50 @@ func (p *Sqlite3Storage) QueryFoodLogEntries(ctx context.Context, arg types.Quer
 		TimeStart: arg.TimeStart,
 		TimeEnd:   arg.TimeEnd,
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := []types.UserFoodlogentry{}
+
+	for _, rw := range entrs {
+		vl := types.UserFoodlogentry{
+			ID:        uuid.MustParse(rw.ID),
+			UserID:    rw.UserID,
+			Name:      rw.Name,
+			Labels:    []string{},
+			Metrics:   map[string]float64{},
+			TimeStart: rw.TimeStart,
+			TimeEnd:   rw.TimeEnd,
+
+			CreatedAt: rw.CreatedAt,
+			UpdatedAt: rw.UpdatedAt,
+		}
+		rwm := []rawQueryMetric{}
+
+		err := json.Unmarshal([]byte(rw.Metrics.(string)), &rwm)
+		if err != nil {
+			return nil, err
+		}
+		for _, rm := range rwm {
+			vl.Metrics[rm.Key] = rm.Value
+		}
+		lbls := []string{}
+
+		err = json.Unmarshal(rw.Labels, &lbls)
+		if err != nil {
+			return nil, err
+		}
+		vl.Labels = lbls
+		res = append(res, vl)
+	}
+
+	return res, nil
+}
+
+// QueryAllFoodLogEntries implements [types.Storage].
+func (p *Sqlite3Storage) QueryAllFoodLogEntries(ctx context.Context, userID string) ([]types.UserFoodlogentry, error) {
+	entrs, err := p.Querier.QueryAllFoodLogEntries(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
