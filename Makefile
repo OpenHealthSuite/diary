@@ -23,6 +23,14 @@ APP_NAME ?= Diary
 LOGO ?= assets/ofd_logo.svg
 ARCH ?= amd64
 APP_VERSION ?= 1.0.0.1
+OUTPUT ?= dist/android.apk
+SIGNKEY ?=
+MINSDK ?= 24
+TARGETSDK ?= 36
+
+ifdef SIGNKEY
+SIGN_FLAGS := -signkey $(SIGNKEY)
+endif
 
 watchandroid:
 	gow run cmd/android/main.go
@@ -34,7 +42,7 @@ android:
 	mkdir -p dist
 	rsvg-convert -w 1024 -h 1024 $(LOGO) -o cmd/android/logo.png
 	rsvg-convert -w 341 -h 341 $(LOGO) | magick - -background white -gravity center -extent 512x512 dist/appicon.png
-	$(GOGIO) -target android -arch $(ARCH) -appid $(APP_ID) -name $(APP_NAME) -version $(APP_VERSION) -icon dist/appicon.png -o dist/android.apk github.com/openhealthsuite/diary/cmd/android
+	$(GOGIO) -target android -arch $(ARCH) -appid $(APP_ID) -name $(APP_NAME) -version $(APP_VERSION) -minsdk $(MINSDK) -targetsdk $(TARGETSDK) $(SIGN_FLAGS) -icon dist/appicon.png -o $(OUTPUT) github.com/openhealthsuite/diary/cmd/android
 
 buildandload: android
 	$(ADB) install -r dist/android.apk

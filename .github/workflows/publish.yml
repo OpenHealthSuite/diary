@@ -34,6 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      PLAY_JSON: ${{ secrets.PLAY_JSON }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -45,14 +48,45 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin imagemagick
       - name: Install gogio
         run: go install gioui.org/cmd/gogio@v0.10.3
+      - name: Install bundletool
+        run: |
+          jar="$RUNNER_TEMP/bundletool-all-1.18.3.jar"
+          curl -sSL -o "$jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          for dir in "$ANDROID_HOME"/build-tools/*/; do
+            cp "$jar" "$dir"
+          done
+      - name: Set up upload keystore
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 repository secret is not set"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
       - name: Build APK
         env:
           TAG: ${{ github.ref_name }}
-        run: make android ARCH=arm64,amd64 APP_VERSION="${TAG#v}.${GITHUB_RUN_NUMBER}"
-      - name: Attach APK to release
+          GOGIO_SIGNPASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: make android ARCH=arm64,amd64 APP_VERSION="${TAG#v}.${GITHUB_RUN_NUMBER}" OUTPUT=dist/android.apk SIGNKEY="$RUNNER_TEMP/upload.keystore"
+      - name: Build AAB
+        env:
+          TAG: ${{ github.ref_name }}
+          GOGIO_SIGNPASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: make android ARCH=arm64,amd64 APP_VERSION="${TAG#v}.${GITHUB_RUN_NUMBER}" OUTPUT=dist/android.aab SIGNKEY="$RUNNER_TEMP/upload.keystore"
+      - name: Attach artifacts to release
         uses: softprops/action-gh-release@v1
         with:
-          files: dist/android.apk
+          files: |
+            dist/android.aab
+            dist/android.apk
+      - name: Upload to Play internal testing
+        if: env.PLAY_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_JSON }}
+          packageName: com.openhealthsuite.diary
+          releaseFiles: dist/android.aab
+          track: internal
+          status: completed
 
   update-manifests:
     needs:
