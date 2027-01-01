@@ -30,7 +30,7 @@ func runWithRedis(m *testing.M) (int, error) {
 
 	container, err := testcontainers.Run(ctx, testRedisImage,
 		testcontainers.WithExposedPorts("6379/tcp"),
-		testcontainers.WithWaitStrategy(wait.ForListeningPort("6379/tcp").WithStartupTimeout(30*time.Second)),
+		testcontainers.WithWaitStrategy(wait.ForLog("Ready to accept connections").WithStartupTimeout(30*time.Second)),
 	)
 	if err != nil {
 		return 0, err
