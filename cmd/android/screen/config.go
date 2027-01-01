@@ -32,6 +32,9 @@ type ConfigScreen struct {
 	secretEd gwidget.Editor
 	testBtn  gwidget.Clickable
 
+	exportCsvBtn gwidget.Clickable
+	exportDbBtn  gwidget.Clickable
+
 	cfgScroll  widget.ScrollView
 	cfgVersion int
 }
@@ -65,6 +68,7 @@ func (s *ConfigScreen) HandleEvents(gtx layout.Context) {
 	interactive := st.Modal == app.ModalNone
 
 	st.PollServerTest()
+	st.PollExport()
 
 	createClicked := s.createBtn.Clicked(gtx)
 	updatedKey := ""
@@ -81,6 +85,12 @@ func (s *ConfigScreen) HandleEvents(gtx layout.Context) {
 	}
 
 	if interactive {
+		if s.exportCsvBtn.Clicked(gtx) {
+			st.ExportCSV()
+		}
+		if s.exportDbBtn.Clicked(gtx) {
+			st.ExportDatabase()
+		}
 		if s.testBtn.Clicked(gtx) {
 			st.TestServer(s.urlEd.Text(), strings.TrimSpace(s.keyIdEd.Text()), strings.TrimSpace(s.secretEd.Text()))
 		}
@@ -126,6 +136,9 @@ func (s *ConfigScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return s.metricsContainer(gtx)
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return s.dataContainer(gtx)
 			}),
 		)
 	})
@@ -233,6 +246,103 @@ func (s *ConfigScreen) metricsContent(gtx layout.Context) layout.Dimensions {
 					return b.Layout(gtx, th)
 				}),
 			)
+		})
+	}))
+
+	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
+}
+
+func (s *ConfigScreen) dataContainer(gtx layout.Context) layout.Dimensions {
+	th := s.th
+
+	boxW := gtx.Constraints.Max.X - gtx.Dp(32)
+	if maxW := gtx.Dp(350); boxW > maxW {
+		boxW = maxW
+	}
+	if boxW < 0 {
+		boxW = 0
+	}
+
+	return layout.Inset{Top: th.Gap, Bottom: th.Gap, Left: th.Gap, Right: th.Gap}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		cgtx := gtx
+		cgtx.Constraints.Min.X = boxW
+		cgtx.Constraints.Max.X = boxW
+
+		return layout.Background{}.Layout(cgtx,
+			func(gtx layout.Context) layout.Dimensions {
+				w, h := gtx.Constraints.Min.X, gtx.Constraints.Min.Y
+				defer clip.UniformRRect(image.Rectangle{Max: image.Pt(w, h)}, gtx.Dp(th.Radius)).Push(gtx.Ops).Pop()
+				paint.Fill(gtx.Ops, th.Fg)
+				bp := gtx.Dp(th.BorderPx)
+				defer op.Offset(image.Pt(bp, bp)).Push(gtx.Ops).Pop()
+				defer clip.UniformRRect(image.Rectangle{Max: image.Pt(w-2*bp, h-2*bp)}, gtx.Dp(th.Radius)).Push(gtx.Ops).Pop()
+				paint.Fill(gtx.Ops, th.Bg)
+				return layout.Dimensions{Size: image.Pt(w, h)}
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{
+					Top:    th.PadSmall,
+					Bottom: th.Pad,
+					Left:   th.Pad,
+					Right:  th.Pad,
+				}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return s.dataContent(gtx)
+				})
+			},
+		)
+	})
+}
+
+func (s *ConfigScreen) dataContent(gtx layout.Context) layout.Dimensions {
+	st := s.state
+	th := s.th
+
+	children := []layout.FlexChild{}
+	children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		l := th.BoldLabel(th.TextSubhead, "Data Management")
+		l.Alignment = text.Middle
+		return l.Layout(gtx)
+	}))
+
+	children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: th.PadSmall}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle, Gap: gtx.Dp(th.PadSmall)}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					b := &widget.Button{
+						Clickable: &s.exportCsvBtn,
+						Text:      "Download CSV",
+						TextSize:  th.TextButton,
+						PadH:      th.Gap,
+						PadV:      th.PadSmall,
+					}
+					return b.Layout(gtx, th)
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					b := &widget.Button{
+						Clickable: &s.exportDbBtn,
+						Text:      "Download DB",
+						TextSize:  th.TextButton,
+						PadH:      th.Gap,
+						PadV:      th.PadSmall,
+					}
+					return b.Layout(gtx, th)
+				}),
+			)
+		})
+	}))
+
+	children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: th.PadSmall}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			statusText := st.ExportStatus
+			if st.Exporting {
+				statusText = "Exporting..."
+			}
+			if statusText == "" {
+				return layout.Dimensions{}
+			}
+			return layout.E.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Label(th.TextSmall, statusText).Layout(gtx)
+			})
 		})
 	}))
 

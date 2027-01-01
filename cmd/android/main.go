@@ -15,6 +15,7 @@ import (
 	"gioui.org/op/paint"
 
 	"github.com/openhealthsuite/diary/cmd/android/app"
+	"github.com/openhealthsuite/diary/cmd/android/app/export"
 	"github.com/openhealthsuite/diary/cmd/android/app/service"
 	"github.com/openhealthsuite/diary/cmd/android/app/sync"
 	"github.com/openhealthsuite/diary/cmd/android/screen"
@@ -40,6 +41,9 @@ func run(window *gioapp.Window) error {
 	dbPath, idPath, serverCfgPath, err := dataPaths()
 	if err != nil {
 		return err
+	}
+	if runtime.GOOS == "android" {
+		os.Setenv("TMPDIR", filepath.Dir(dbPath))
 	}
 
 	stg, err := storage.NewStorage(&config.ServerConfiguration{SqliteFile: dbPath})
@@ -77,6 +81,13 @@ func run(window *gioapp.Window) error {
 	}
 	syncer.Configure(srvCfg.URL, srvCfg.KeyID, srvCfg.Secret)
 	syncer.Start(context.Background())
+
+	exporter, err := export.New(stg, dbPath, userID, export.DefaultSink())
+	if err != nil {
+		return err
+	}
+	state.SetExporter(exporter)
+	state.SetInvalidate(window.Invalidate)
 
 	th := theme.New()
 	logsScr := screen.NewLogsScreen(state, th)

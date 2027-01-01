@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/openhealthsuite/diary/cmd/android/app/export"
 	"github.com/openhealthsuite/diary/cmd/android/app/service"
 )
 
@@ -38,6 +39,12 @@ type State struct {
 	ServerStatus     string
 	serverConfigPath string
 	serverResults    chan serverProbeResult
+
+	Exporting     bool
+	ExportStatus  string
+	exporter      *export.Service
+	invalidate    func()
+	exportResults chan exportResult
 
 	ApiPanelUnlocked bool
 	configTaps       []time.Time

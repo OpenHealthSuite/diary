@@ -1,4 +1,4 @@
-.PHONY: all watchandroid emulator android buildandload
+.PHONY: all watchandroid emulator android buildandload androidhelper androidjavatests
 
 all: build
 
@@ -25,8 +25,18 @@ ARCH ?= amd64
 APP_VERSION ?= 1.0.0.1
 OUTPUT ?= dist/android.apk
 SIGNKEY ?=
-MINSDK ?= 24
+MINSDK ?= 29
 TARGETSDK ?= 36
+
+ANDROID_JAVA_DIR ?= cmd/android/app/export
+ANDROID_JAR := $(ANDROID_JAVA_DIR)/export_helper.jar
+ANDROID_JAVA_SRC := $(ANDROID_JAVA_DIR)/ExportHelper.java $(ANDROID_JAVA_DIR)/ExportNames.java
+ANDROID_PLATFORM_JAR := $(ANDROID_HOME)/platforms/android-36/android.jar
+
+TESTLIBS ?= dist/testlibs
+JUNIT_JAR := $(TESTLIBS)/junit-4.13.2.jar
+HAMCREST_JAR := $(TESTLIBS)/hamcrest-core-1.3.jar
+MAVEN_CENTRAL := https://repo1.maven.org/maven2
 
 ifdef SIGNKEY
 SIGN_FLAGS := -signkey $(SIGNKEY)
@@ -38,7 +48,25 @@ watchandroid:
 emulator:
 	$(ANDROID_HOME)/emulator/emulator -avd $(AVD)
 
-android:
+androidhelper:
+	mkdir -p dist/androidclasses
+	javac -target 1.8 -source 1.8 -bootclasspath $(ANDROID_PLATFORM_JAR) -d dist/androidclasses $(ANDROID_JAVA_SRC)
+	jar cf $(ANDROID_JAR) -C dist/androidclasses .
+
+$(JUNIT_JAR):
+	mkdir -p $(TESTLIBS)
+	curl -fsSL -o $@ $(MAVEN_CENTRAL)/junit/junit/4.13.2/junit-4.13.2.jar
+
+$(HAMCREST_JAR):
+	mkdir -p $(TESTLIBS)
+	curl -fsSL -o $@ $(MAVEN_CENTRAL)/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
+
+androidjavatests: $(JUNIT_JAR) $(HAMCREST_JAR)
+	mkdir -p dist/javatests
+	javac -cp "$(JUNIT_JAR):$(HAMCREST_JAR)" -d dist/javatests $(ANDROID_JAVA_DIR)/ExportNames.java $(ANDROID_JAVA_DIR)/ExportNamesTest.java
+	java -cp "dist/javatests:$(JUNIT_JAR):$(HAMCREST_JAR)" org.junit.runner.JUnitCore com.openhealthsuite.diary.ExportNamesTest
+
+android: androidhelper
 	mkdir -p dist
 	rsvg-convert -w 1024 -h 1024 $(LOGO) -o cmd/android/logo.png
 	rsvg-convert -w 341 -h 341 $(LOGO) | magick - -background white -gravity center -extent 512x512 dist/appicon.png

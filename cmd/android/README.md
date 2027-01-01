@@ -110,3 +110,26 @@ emulator -avd android36
   that in mind before restructuring `widget/modal.go` / `screen/log_form.go`.
 - Useful adb one-liners: `adb logcat` (app logs), `adb emu kill` (shut the
   emulator down), `emulator -avd android36 -wipe-data` (reset the AVD).
+
+## Data export
+
+The Config screen's Data Management card writes two files to the device's
+Downloads folder: a CSV of all food logs (same format as the webapp's
+`/logs/export`) and a consistent `VACUUM INTO` snapshot of `diary.sqlite`.
+Desktop builds write the same two files into `dist/exports/` instead.
+
+- The Android half is a Java helper (`cmd/android/app/export/ExportHelper.java`)
+  compiled to `export_helper.jar` by `make androidhelper`, which the `android`
+  target depends on; gogio dexes any `*.jar` sitting in an imported package
+  directory. The Go side calls it over JNI (`sink_android.go`) through
+  `gioapp.JavaVM()` / `gioapp.AppContext()`. App classes must be loaded via the
+  Context's ClassLoader - a `FindClass` from an attached thread only sees
+  system classes and fails with ClassNotFoundException.
+- `make androidjavatests` runs JUnit tests for the pure naming logic; it
+  downloads junit/hamcrest into `dist/testlibs` on first run.
+- `tests/android/export_smoke.sh` pulls both files from `/sdcard/Download` and
+  checks the CSV header and database integrity; run it after tapping both
+  buttons on a booted emulator.
+- MINSDK is 29: `MediaStore.Downloads` needs API 29.
+- On Android, `main.go` points TMPDIR at the app data dir: Gio sets HOME/XDG_*
+  but not TMPDIR, and `os.CreateTemp` would fail on-device without it.
