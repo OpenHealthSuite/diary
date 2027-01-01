@@ -119,6 +119,9 @@ func (s *ConfigScreen) Layout(gtx layout.Context) layout.Dimensions {
 				})
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if !st.ApiPanelUnlocked {
+					return layout.Dimensions{}
+				}
 				return s.serverContainer(gtx)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {

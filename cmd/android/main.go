@@ -115,6 +115,7 @@ func render(gtx layout.Context, th *theme.Theme, state *app.State, logsScr *scre
 		}
 		if navConfigClicked {
 			state.SetPage(app.PageConfig)
+			state.TapConfigButton(gtx.Now)
 		}
 	}
 

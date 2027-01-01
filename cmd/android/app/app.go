@@ -39,6 +39,9 @@ type State struct {
 	serverConfigPath string
 	serverResults    chan serverProbeResult
 
+	ApiPanelUnlocked bool
+	configTaps       []time.Time
+
 	OnServerConfigSaved func(ServerConfig)
 
 	syncSrc SyncSource
